@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS LAB — نظام إدارة المعامل</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<style>
+:root{
+  --void:#020408;--deep:#06090f;--card:#0a0f1a;--panel:#0d1420;--hover:#111927;
+  --gold:#c9a84c;--gold2:#8a6a28;--cyan:#00d4ff;--cyan2:#0066aa;
+  --red:#ff3355;--green:#00ff88;--amber:#ffaa00;--purple:#9b59b6;
+  --txt:#e8eaf0;--txt2:#8899bb;--dim:#445566;
+  --border:rgba(201,168,76,0.2);--subtle:rgba(255,255,255,0.05);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'Cairo',sans-serif;background:var(--void);color:var(--txt);overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.06) 2px,rgba(0,0,0,0.06) 4px);pointer-events:none;z-index:9999}
+body::after{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(201,168,76,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(201,168,76,0.025) 1px,transparent 1px);background-size:50px 50px;pointer-events:none;z-index:0}
+
+/* ── LOADER ── */
+#loader{position:fixed;inset:0;background:var(--void);z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;transition:opacity .7s,visibility .7s}
+#loader.out{opacity:0;visibility:hidden}
+.ld-logo{font-family:'Orbitron',monospace;font-size:48px;font-weight:900;color:var(--gold);letter-spacing:8px;text-shadow:0 0 40px rgba(201,168,76,.7),0 0 80px rgba(201,168,76,.3);animation:glow 2s ease-in-out infinite}
+@keyframes glow{0%,100%{text-shadow:0 0 40px rgba(201,168,76,.7)}50%{text-shadow:0 0 80px rgba(201,168,76,1),0 0 140px rgba(201,168,76,.5)}}
+.ld-sub{font-size:12px;color:var(--txt2);letter-spacing:4px;text-transform:uppercase}
+.ld-bar{width:340px;height:2px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden}
+.ld-fill{height:100%;background:linear-gradient(90deg,var(--gold2),var(--gold),var(--cyan));width:0;animation:ldfill 2.8s ease forwards;box-shadow:0 0 10px var(--gold)}
+@keyframes ldfill{to{width:100%}}
+.ld-status{font-family:'Orbitron',monospace;font-size:11px;color:var(--cyan);letter-spacing:2px}
+
+/* ── AUTH SCREEN ── */
+#authScreen{position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#0a0f1a 0%,var(--void) 70%)}
+.auth-box{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:48px 40px;width:440px;box-shadow:0 0 60px rgba(201,168,76,.1),0 40px 80px rgba(0,0,0,.6);animation:authIn .5s ease}
+@keyframes authIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.auth-logo{text-align:center;margin-bottom:32px}
+.auth-logo .logo{font-family:'Orbitron',monospace;font-size:32px;font-weight:900;color:var(--gold);letter-spacing:4px;text-shadow:0 0 30px rgba(201,168,76,.5)}
+.auth-logo .sub{font-size:11px;color:var(--dim);letter-spacing:3px;margin-top:4px}
+.auth-tabs{display:flex;gap:0;background:var(--panel);border-radius:10px;padding:4px;margin-bottom:28px}
+.auth-tab{flex:1;padding:10px;text-align:center;font-size:13px;font-weight:600;color:var(--dim);cursor:pointer;border-radius:8px;transition:.2s}
+.auth-tab.active{background:var(--card);color:var(--gold);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.fg{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.fl{font-size:10px;color:var(--dim);letter-spacing:1px;text-transform:uppercase;font-weight:600}
+.fc{background:var(--panel);border:1px solid var(--subtle);border-radius:8px;padding:11px 14px;color:var(--txt);font-family:'Cairo',sans-serif;font-size:13px;outline:none;width:100%;transition:.2s}
+.fc:focus{border-color:var(--gold2);box-shadow:0 0 0 3px rgba(201,168,76,.08)}
+.fc::placeholder{color:var(--dim)}
+select.fc{cursor:pointer;-webkit-appearance:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 22px;border-radius:8px;font-family:'Cairo',sans-serif;font-size:13px;font-weight:700;cursor:pointer;transition:.2s;border:none;white-space:nowrap}
+.btn-gold{background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--void);box-shadow:0 4px 20px rgba(201,168,76,.3);width:100%}
+.btn-gold:hover{transform:translateY(-1px);box-shadow:0 6px 25px rgba(201,168,76,.45)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--gold)}
+.btn-outline:hover{background:rgba(201,168,76,.08)}
+.btn-ghost{background:var(--panel);border:1px solid var(--subtle);color:var(--txt2)}
+.btn-ghost:hover{color:var(--txt);border-color:var(--border)}
+.btn-danger{background:rgba(255,51,85,.12);border:1px solid rgba(255,51,85,.3);color:var(--red)}
+.btn-danger:hover{background:rgba(255,51,85,.2)}
+.btn-sm{padding:7px 14px;font-size:11px}
+.btn-xs{padding:5px 10px;font-size:10px}
+.auth-err{background:rgba(255,51,85,.1);border:1px solid rgba(255,51,85,.3);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--red);margin-bottom:14px;display:none}
+.auth-note{font-size:11px;color:var(--dim);text-align:center;margin-top:16px}
+
+/* ── APP ── */
+#app{display:none;height:100vh;flex-direction:row-reverse}
+#app.show{display:flex}
+
+/* ── SIDEBAR ── */
+.sb{width:256px;height:100vh;background:var(--deep);border-left:1px solid var(--border);display:flex;flex-direction:column;position:fixed;right:0;top:0;z-index:100;overflow-y:auto;flex-shrink:0}
+.sb-logo{padding:24px 20px 18px;border-bottom:1px solid var(--subtle)}
+.sb-logomark{font-family:'Orbitron',monospace;font-size:18px;font-weight:900;color:var(--gold);letter-spacing:3px;text-shadow:0 0 15px rgba(201,168,76,.4)}
+.sb-user{padding:14px 20px;border-bottom:1px solid var(--subtle);display:flex;align-items:center;gap:10px}
+.av{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--void);flex-shrink:0}
+.av-gold{background:linear-gradient(135deg,var(--gold2),var(--gold))}
+.av-cyan{background:linear-gradient(135deg,var(--cyan2),var(--cyan))}
+.av-green{background:linear-gradient(135deg,#00aa55,var(--green))}
+.av-purple{background:linear-gradient(135deg,#6c3483,var(--purple))}
+.un{font-size:12px;font-weight:700;color:var(--txt)}
+.ur{font-size:9px;color:var(--gold);letter-spacing:1px;margin-top:1px}
+.dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:blink 2s infinite;margin-right:4px}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.nsect{padding:14px 20px 6px;font-size:9px;letter-spacing:3px;color:var(--dim);text-transform:uppercase}
+.ni{display:flex;align-items:center;gap:10px;padding:10px 20px;cursor:pointer;transition:.15s;border-right:3px solid transparent;font-size:12px;color:var(--txt2);position:relative}
+.ni:hover{background:var(--hover);color:var(--txt)}
+.ni.act{background:rgba(201,168,76,.07);color:var(--gold);border-right-color:var(--gold)}
+.ni .ico{font-size:15px;width:18px;text-align:center;flex-shrink:0}
+.nb{margin-right:auto;padding:2px 7px;border-radius:10px;font-size:9px;font-weight:700;min-width:18px;text-align:center}
+.nb-red{background:var(--red);color:#fff}
+.nb-amber{background:var(--amber);color:var(--void)}
+.nb-cyan{background:var(--cyan);color:var(--void)}
+.nb-green{background:var(--green);color:var(--void)}
+.sb-foot{margin-top:auto;padding:14px 20px;border-top:1px solid var(--subtle);font-size:10px;color:var(--dim)}
+.sb-time{font-family:'Orbitron',monospace;font-size:15px;color:var(--cyan);font-weight:700;margin-bottom:3px}
+
+/* ── MAIN ── */
+.main{margin-right:256px;flex:1;display:flex;flex-direction:column;min-height:100vh;overflow:hidden}
+.topbar{height:60px;background:var(--deep);border-bottom:1px solid var(--subtle);display:flex;align-items:center;padding:0 28px;gap:14px;position:sticky;top:0;z-index:50;flex-shrink:0}
+.pg-title{font-family:'Orbitron',monospace;font-size:13px;font-weight:700;letter-spacing:2px;flex:1}
+.pg-title span{color:var(--gold)}
+.srch{display:flex;align-items:center;background:var(--card);border:1px solid var(--subtle);border-radius:8px;padding:7px 14px;gap:8px;width:260px;transition:.2s}
+.srch:focus-within{border-color:var(--gold2)}
+.srch input{background:none;border:none;outline:none;color:var(--txt);font-family:'Cairo',sans-serif;font-size:12px;flex:1}
+.srch input::placeholder{color:var(--dim)}
+.tb{width:36px;height:36px;background:var(--card);border:1px solid var(--subtle);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--txt2);font-size:15px;transition:.2s;position:relative}
+.tb:hover{border-color:var(--border);color:var(--gold)}
+.ndot{position:absolute;top:6px;right:6px;width:7px;height:7px;background:var(--red);border-radius:50%;border:2px solid var(--deep);box-shadow:0 0 5px var(--red)}
+
+/* ── PROCESS BAR ── */
+.pbar{background:var(--panel);border-bottom:1px solid var(--subtle);padding:9px 28px;display:flex;align-items:center;gap:6px;overflow-x:auto;flex-shrink:0}
+.ps{display:flex;align-items:center;gap:7px;padding:5px 12px;border-radius:6px;font-size:10px;font-weight:600;letter-spacing:.5px;white-space:nowrap;border:1px solid transparent;cursor:default}
+.ps.done{background:rgba(0,255,136,.07);color:var(--green);border-color:rgba(0,255,136,.2)}
+.ps.active{background:rgba(201,168,76,.1);color:var(--gold);border-color:var(--gold2);animation:spulse 2s infinite}
+.ps.pend{background:var(--card);color:var(--dim);border-color:var(--subtle)}
+@keyframes spulse{0%,100%{box-shadow:0 0 8px rgba(201,168,76,.15)}50%{box-shadow:0 0 18px rgba(201,168,76,.35)}}
+.sarr{color:var(--dim);font-size:10px}
+.snum{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:900;background:currentColor;color:var(--void);flex-shrink:0}
+
+/* ── CONTENT ── */
+.content{flex:1;padding:24px 28px;overflow-y:auto;position:relative;z-index:1}
+.page{display:none;animation:fin .3s ease}
+.page.act{display:block}
+@keyframes fin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── STATS ── */
+.sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px;margin-bottom:24px}
+.sc{background:var(--card);border:1px solid var(--subtle);border-radius:10px;padding:18px;position:relative;overflow:hidden;transition:.3s;cursor:default}
+.sc::after{content:'';position:absolute;top:-20px;right:-20px;width:70px;height:70px;border-radius:50%;opacity:.06;background:currentColor}
+.sc:hover{transform:translateY(-2px);border-color:var(--border);box-shadow:0 0 20px rgba(201,168,76,.1)}
+.sc-lbl{font-size:10px;color:var(--dim);letter-spacing:1px;margin-bottom:8px;text-transform:uppercase}
+.sc-val{font-family:'Orbitron',monospace;font-size:26px;font-weight:700}
+.sc-delta{font-size:10px;margin-top:4px}
+.c-gold .sc-val,.c-gold .sc-delta{color:var(--gold)}.c-gold{color:var(--gold)}
+.c-cyan .sc-val,.c-cyan .sc-delta{color:var(--cyan)}.c-cyan{color:var(--cyan)}
+.c-green .sc-val,.c-green .sc-delta{color:var(--green)}.c-green{color:var(--green)}
+.c-red .sc-val,.c-red .sc-delta{color:var(--red)}.c-red{color:var(--red)}
+.c-amber .sc-val,.c-amber .sc-delta{color:var(--amber)}.c-amber{color:var(--amber)}
+
+/* ── CARD ── */
+.card{background:var(--card);border:1px solid var(--subtle);border-radius:10px;margin-bottom:18px;overflow:hidden}
+.ch{padding:16px 20px;border-bottom:1px solid var(--subtle);display:flex;align-items:center;gap:10px}
+.ct{font-size:13px;font-weight:700;color:var(--txt);flex:1}
+.cte{font-family:'Orbitron',monospace;font-size:9px;color:var(--gold);letter-spacing:2px;margin-top:2px}
+.cb{padding:20px}
+.ca{display:flex;gap:8px;align-items:center}
+
+/* ── TABLE ── */
+.dt{width:100%;border-collapse:collapse}
+.dt th{text-align:right;padding:9px 14px;font-size:9px;color:var(--dim);letter-spacing:2px;text-transform:uppercase;border-bottom:1px solid var(--subtle);font-weight:600;white-space:nowrap}
+.dt td{padding:12px 14px;font-size:12px;color:var(--txt2);border-bottom:1px solid rgba(255,255,255,.025);vertical-align:middle}
+.dt tr:hover td{background:var(--hover);color:var(--txt)}
+.dt tr:last-child td{border-bottom:none}
+
+/* ── BADGES ── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:9px;font-weight:700;letter-spacing:.5px;white-space:nowrap}
+.badge::before{content:'';width:4px;height:4px;border-radius:50%;background:currentColor}
+.b-pend{background:rgba(255,170,0,.12);color:var(--amber)}
+.b-proc{background:rgba(0,212,255,.1);color:var(--cyan)}
+.b-done{background:rgba(0,255,136,.1);color:var(--green)}
+.b-urg{background:rgba(255,51,85,.1);color:var(--red)}
+.b-sent{background:rgba(201,168,76,.1);color:var(--gold)}
+.b-maint{background:rgba(155,89,182,.1);color:var(--purple)}
+
+/* ── FORM ── */
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.divider{height:1px;background:var(--subtle);margin:18px 0}
+.ptag{display:inline-block;padding:2px 8px;background:rgba(201,168,76,.1);color:var(--gold);border-radius:4px;font-size:9px;font-weight:700;font-family:'Orbitron',monospace;letter-spacing:1px}
+
+/* ── RESULT ROW ── */
+.ri{display:flex;align-items:center;padding:11px 16px;border-bottom:1px solid rgba(255,255,255,.025);gap:10px;transition:.15s}
+.ri:hover{background:var(--hover)}
+.rn{font-size:12px;font-weight:600;color:var(--txt);flex:2.5}
+.rnsub{font-size:10px;color:var(--dim);font-weight:400}
+.rv{font-family:'Orbitron',monospace;font-size:14px;font-weight:700;flex:1;text-align:center}
+.rv.n{color:var(--green)}.rv.h{color:var(--red)}.rv.l{color:var(--cyan)}
+.rr{font-size:10px;color:var(--dim);flex:1.5;text-align:center}
+.ru{font-size:10px;color:var(--txt2);flex:.8;text-align:center}
+.rf{flex:.5;text-align:center;font-size:11px;font-weight:700}
+.fh{color:var(--red)}.fl2{color:var(--cyan)}.fn2{color:var(--green)}
+.rbar{flex:1.5;padding:0 6px}
+.rtrack{height:3px;background:rgba(255,255,255,.06);border-radius:2px;position:relative;width:100%}
+.rfill{height:100%;border-radius:2px;position:absolute}
+.rdot{width:7px;height:7px;border-radius:50%;position:absolute;top:-2px;transform:translateX(-50%)}
+
+/* ── MODAL ── */
+.mo{position:fixed;inset:0;background:rgba(2,4,8,.88);backdrop-filter:blur(10px);z-index:9000;display:none;align-items:center;justify-content:center;padding:20px}
+.mo.open{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:14px;width:100%;max-width:760px;max-height:92vh;overflow-y:auto;box-shadow:0 20px 80px rgba(0,0,0,.8),0 0 40px rgba(201,168,76,.08);animation:min .3s ease}
+@keyframes min{from{opacity:0;transform:scale(.96) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.mh{padding:20px 24px;border-bottom:1px solid var(--subtle);display:flex;align-items:center;gap:12px}
+.mt{font-size:15px;font-weight:700;color:var(--txt);flex:1}
+.mc{cursor:pointer;color:var(--dim);font-size:18px;transition:.2s}
+.mc:hover{color:var(--red)}
+.mb{padding:20px 24px}
+.mf{padding:14px 24px;border-top:1px solid var(--subtle);display:flex;gap:10px;justify-content:flex-end}
+
+/* ── NOTIF ── */
+.ncon{position:fixed;bottom:20px;left:20px;z-index:99998;display:flex;flex-direction:column;gap:8px}
+.notif{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 16px;min-width:270px;display:flex;align-items:center;gap:10px;font-size:12px;animation:nin .3s ease;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.notif.s{border-color:rgba(0,255,136,.3)}.notif.e{border-color:rgba(255,51,85,.3)}.notif.i{border-color:rgba(0,212,255,.3)}.notif.w{border-color:rgba(255,170,0,.3)}
+@keyframes nin{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:translateX(0)}}
+
+/* ── PRINT ── */
+@media print{
+  body{background:#fff;color:#000}
+  .sb,.topbar,.pbar,.ncon,.mo,.btn,button,.nb{display:none!important}
+  .main{margin:0}
+  .content{padding:0}
+  .page{display:block!important}
+  .card{border:1px solid #ccc;box-shadow:none;background:#fff}
+  .print-hide{display:none}
+  #print-area{display:block!important}
+}
+.print-header{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:2px solid var(--gold);margin-bottom:16px}
+
+/* TABS */
+.tabs{display:flex;gap:3px;border-bottom:1px solid var(--subtle);margin-bottom:16px}
+.tab{padding:9px 16px;font-size:11px;font-weight:600;color:var(--dim);cursor:pointer;border-bottom:2px solid transparent;transition:.2s;margin-bottom:-1px}
+.tab:hover{color:var(--txt2)}
+.tab.act{color:var(--gold);border-bottom-color:var(--gold)}
+
+/* 2col / 3col */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+@media(max-width:900px){.g2,.g3{grid-template-columns:1fr}}
+
+/* DEVICE CARD */
+.dc{background:var(--card);border:1px solid var(--subtle);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:10px;transition:.3s}
+.dc:hover{border-color:var(--border)}
+.pbar2{height:4px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden;margin-top:4px}
+.pfill{height:100%;border-radius:2px;transition:width 1s ease}
+.pf-g{background:linear-gradient(90deg,#00aa55,var(--green))}
+.pf-c{background:linear-gradient(90deg,var(--cyan2),var(--cyan))}
+.pf-a{background:linear-gradient(90deg,#aa6600,var(--amber))}
+.pf-o{background:linear-gradient(90deg,var(--gold2),var(--gold))}
+.pf-r{background:linear-gradient(90deg,#aa0022,var(--red))}
+
+/* ── CHECKBOX TESTS ── */
+.test-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:7px}
+.test-item{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:11px;padding:7px 10px;background:var(--panel);border:1px solid var(--subtle);border-radius:6px;transition:.15s;user-select:none}
+.test-item:hover{border-color:var(--border)}
+.test-item input{accent-color:var(--gold);width:13px;height:13px}
+.test-item.sel{background:rgba(201,168,76,.07);border-color:var(--gold2)}
+
+/* RESULT INPUT ROW */
+.res-row{display:grid;grid-template-columns:2fr 1fr 1.5fr .8fr .6fr;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.025)}
+.res-row:last-child{border-bottom:none}
+.res-name{font-size:12px;font-weight:600;color:var(--txt)}
+.res-sub{font-size:10px;color:var(--dim)}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* empty */
+.empty{text-align:center;padding:60px 20px;color:var(--dim)}
+.empty-ico{font-size:48px;opacity:.3;margin-bottom:14px}
+
+/* loading spinner */
+.spin{width:20px;height:20px;border:2px solid rgba(201,168,76,.2);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="ld-logo">NEXUS<span style="color:var(--cyan)">LAB</span></div>
+  <div class="ld-sub">نظام إدارة المعامل الطبية — v5.0 LIVE</div>
+  <div class="ld-bar"><div class="ld-fill"></div></div>
+  <div class="ld-status" id="ldSt">CONNECTING TO DATABASE...</div>
+</div>
+
+<!-- AUTH -->
+<div id="authScreen" style="display:none">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <div class="logo">NEXUS<span style="color:var(--cyan)">LAB</span></div>
+      <div class="sub">نظام إدارة المعامل الطبية المتكامل</div>
+    </div>
+    <div class="auth-tabs">
+      <div class="auth-tab act" onclick="authTab('login')">تسجيل الدخول</div>
+      <div class="auth-tab" onclick="authTab('register')">حساب جديد</div>
+    </div>
+
+    <!-- LOGIN -->
+    <div id="loginForm">
+      <div id="loginErr" class="auth-err"></div>
+      <div class="fg"><label class="fl">البريد الإلكتروني</label><input class="fc" id="lEmail" type="email" placeholder="example@lab.com"></div>
+      <div class="fg"><label class="fl">كلمة المرور</label><input class="fc" id="lPass" type="password" placeholder="••••••••"></div>
+      <button class="btn btn-gold" onclick="doLogin()" id="loginBtn">🔐 دخول</button>
+    </div>
+
+    <!-- REGISTER -->
+    <div id="regForm" style="display:none">
+      <div id="regErr" class="auth-err"></div>
+      <div class="fgrid" style="grid-template-columns:1fr 1fr">
+        <div class="fg"><label class="fl">الاسم الكامل</label><input class="fc" id="rName" type="text" placeholder="د. أحمد محمد"></div>
+        <div class="fg"><label class="fl">الدور الوظيفي</label>
+          <select class="fc" id="rRole">
+            <option value="owner">صاحب المعمل</option>
+            <option value="doctor">دكتور / باثولوجست</option>
+            <option value="tech">فني تحاليل</option>
+            <option value="receptionist">موظف استقبال</option>
+          </select>
+        </div>
+      </div>
+      <div class="fg"><label class="fl">اسم المعمل</label><input class="fc" id="rLab" type="text" placeholder="مركز التحاليل الطبية..."></div>
+      <div class="fg"><label class="fl">البريد الإلكتروني</label><input class="fc" id="rEmail" type="email" placeholder="example@lab.com"></div>
+      <div class="fg"><label class="fl">كلمة المرور</label><input class="fc" id="rPass" type="password" placeholder="8 أحرف على الأقل"></div>
+      <button class="btn btn-gold" onclick="doRegister()" id="regBtn">✨ إنشاء الحساب</button>
+    </div>
+    <p class="auth-note"><span class="dot"></span>بيانات محمية ومشفرة — Firebase Firestore</p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sb">
+    <div class="sb-logo">
+      <div class="sb-logomark">NEXUS<span style="color:var(--cyan);font-size:12px">LAB</span></div>
+      <div style="font-size:9px;color:var(--dim);letter-spacing:2px;margin-top:3px" id="labNameSb">—</div>
+    </div>
+    <div class="sb-user">
+      <div class="av av-gold" id="sbAv">—</div>
+      <div><div class="un" id="sbName">—</div><div class="ur" id="sbRole">—</div></div>
+    </div>
+
+    <div class="nsect">CORE</div>
+    <div class="ni act" onclick="nav('dashboard',this)"><span class="ico">⬡</span>لوحة التحكم</div>
+    <div class="ni" onclick="nav('reception',this)"><span class="ico">👤</span>استقبال المرضى<span class="nb nb-red" id="nb-reception">0</span></div>
+    <div class="ni" onclick="nav('orders',this)"><span class="ico">📋</span>طلبات التحاليل<span class="nb nb-amber" id="nb-orders">0</span></div>
+    <div class="ni" onclick="nav('sample',this)"><span class="ico">🧪</span>إدارة العينات<span class="nb nb-cyan" id="nb-sample">0</span></div>
+    <div class="ni" onclick="nav('results',this)"><span class="ico">📊</span>إدخال النتائج</div>
+    <div class="ni" onclick="nav('reports',this)"><span class="ico">📄</span>التقارير والطباعة</div>
+
+    <div class="nsect">CLINICAL</div>
+    <div class="ni" onclick="nav('hematology',this)"><span class="ico">🔴</span>الدم — Hematology</div>
+    <div class="ni" onclick="nav('biochem',this)"><span class="ico">⚗️</span>الكيمياء الحيوية</div>
+    <div class="ni" onclick="nav('micro',this)"><span class="ico">🦠</span>الميكروبيولوجيا</div>
+    <div class="ni" onclick="nav('immunology',this)"><span class="ico">🛡️</span>المناعة والهرمونات</div>
+    <div class="ni" onclick="nav('urine',this)"><span class="ico">💧</span>تحاليل البول</div>
+    <div class="ni" onclick="nav('coagulation',this)"><span class="ico">🩸</span>التخثر — Coagulation</div>
+    <div class="ni" onclick="nav('serology',this)"><span class="ico">🔬</span>السيرولوجي</div>
+
+    <div class="nsect">MANAGEMENT</div>
+    <div class="ni" onclick="nav('devices',this)"><span class="ico">💻</span>الأجهزة والمعدات</div>
+    <div class="ni" onclick="nav('inventory',this)"><span class="ico">📦</span>المخزون والكيماويات</div>
+    <div class="ni" onclick="nav('billing',this)"><span class="ico">💰</span>الفواتير والمحاسبة</div>
+    <div class="ni" onclick="nav('qc',this)"><span class="ico">✅</span>ضبط الجودة — QC</div>
+    <div class="ni" onclick="nav('patients-list',this)"><span class="ico">🗂️</span>سجل المرضى</div>
+    <div class="ni" onclick="nav('settings',this)"><span class="ico">⚙️</span>الإعدادات</div>
+
+    <div style="padding:0 20px 10px;margin-top:8px">
+      <button class="btn btn-danger" style="width:100%;font-size:11px;padding:8px" onclick="doLogout()">🚪 تسجيل الخروج</button>
+    </div>
+    <div class="sb-foot">
+      <div class="sb-time" id="sbTime">00:00:00</div>
+      <div id="sbDate" style="margin-bottom:3px"></div>
+      <div style="color:var(--green)"><span class="dot"></span>ONLINE — FIREBASE CONNECTED</div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <header class="topbar">
+      <div class="pg-title" id="pgTitle">لوحة التحكم — <span>DASHBOARD</span></div>
+      <div class="srch"><span style="color:var(--dim);font-size:13px">🔍</span><input type="text" placeholder="بحث — مريض، طلب، تحليل..." id="srchInput" oninput="globalSearch(this.value)"></div>
+      <div class="tb" onclick="openModal('newOrderModal')" title="طلب جديد">➕</div>
+      <div class="tb" title="الإشعارات">🔔<span class="ndot"></span></div>
+      <div class="tb" onclick="window.print()" title="طباعة">🖨️</div>
+    </header>
+
+    <!-- PROCESS BAR -->
+    <div class="pbar">
+      <div class="ps done"><span class="snum" style="background:var(--green);color:#000">✓</span>استقبال</div>
+      <span class="sarr">◄</span>
+      <div class="ps done"><span class="snum" style="background:var(--green);color:#000">✓</span>أمر التحليل</div>
+      <span class="sarr">◄</span>
+      <div class="ps active"><span class="snum">3</span>سحب العينة</div>
+      <span class="sarr">◄</span>
+      <div class="ps pend"><span class="snum">4</span>التحليل المعملي</div>
+      <span class="sarr">◄</span>
+      <div class="ps pend"><span class="snum">5</span>إدخال النتائج</div>
+      <span class="sarr">◄</span>
+      <div class="ps pend"><span class="snum">6</span>مراجعة الطبيب</div>
+      <span class="sarr">◄</span>
+      <div class="ps pend"><span class="snum">7</span>اعتماد وطباعة</div>
+      <span class="sarr">◄</span>
+      <div class="ps pend"><span class="snum">8</span>التسليم</div>
+    </div>
+
+    <div class="content">
+
+      <!-- ═══════════ DASHBOARD ═══════════ -->
+      <div class="page act" id="page-dashboard">
+        <div class="sg" id="dashStats">
+          <div class="sc c-gold"><div class="sc-lbl">👥 مرضى اليوم</div><div class="sc-val" id="ds-patients">0</div><div class="sc-delta">إجمالي المسجلين اليوم</div></div>
+          <div class="sc c-amber"><div class="sc-lbl">📋 طلبات جارية</div><div class="sc-val" id="ds-orders">0</div><div class="sc-delta">قيد التنفيذ</div></div>
+          <div class="sc c-green"><div class="sc-lbl">✅ نتائج جاهزة</div><div class="sc-val" id="ds-done">0</div><div class="sc-delta">منتهية ومعتمدة</div></div>
+          <div class="sc c-red"><div class="sc-lbl">⚠️ حالات عاجلة</div><div class="sc-val" id="ds-urgent">0</div><div class="sc-delta">STAT — تحتاج فورية</div></div>
+          <div class="sc c-cyan"><div class="sc-lbl">💰 إيرادات اليوم</div><div class="sc-val" id="ds-rev">0</div><div class="sc-delta">جنيه مصري</div></div>
+        </div>
+        <div class="g2">
+          <div class="card">
+            <div class="ch"><div><div class="ct">آخر الطلبات</div><div class="cte">RECENT ORDERS</div></div><button class="btn btn-outline btn-sm" onclick="nav('orders',null)">عرض الكل</button></div>
+            <div style="padding:0"><table class="dt" id="dashOrdersTable">
+              <thead><tr><th>رقم</th><th>المريض</th><th>التحاليل</th><th>الحالة</th><th>الوقت</th></tr></thead>
+              <tbody id="dashOrdersBody"><tr><td colspan="5" style="text-align:center;padding:24px;color:var(--dim)"><div class="spin"></div></td></tr></tbody>
+            </table></div>
+          </div>
+          <div class="card">
+            <div class="ch"><div><div class="ct">آخر المرضى المسجلين</div><div class="cte">LATEST PATIENTS</div></div></div>
+            <div style="padding:0"><table class="dt">
+              <thead><tr><th>الاسم</th><th>العمر</th><th>النوع</th><th>وقت التسجيل</th></tr></thead>
+              <tbody id="dashPatientsBody"><tr><td colspan="4" style="text-align:center;padding:24px;color:var(--dim)"><div class="spin"></div></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══════════ RECEPTION ═══════════ -->
+      <div class="page" id="page-reception">
+        <div class="card" style="border-color:var(--border)">
+          <div class="ch"><div><div class="ct">تسجيل مريض جديد</div><div class="cte">NEW PATIENT REGISTRATION</div></div><button class="btn btn-gold" onclick="savePatient()">💾 حفظ وإنشاء ملف</button></div>
+          <div class="cb">
+            <div class="fgrid">
+              <div class="fg"><label class="fl">الاسم الأول *</label><input class="fc" id="p-fname" type="text" placeholder="محمد"></div>
+              <div class="fg"><label class="fl">الاسم الأخير *</label><input class="fc" id="p-lname" type="text" placeholder="أحمد السيد"></div>
+              <div class="fg"><label class="fl">تاريخ الميلاد *</label><input class="fc" id="p-dob" type="date"></div>
+              <div class="fg"><label class="fl">النوع *</label><select class="fc" id="p-sex"><option value="ذكر">ذكر</option><option value="أنثى">أنثى</option></select></div>
+              <div class="fg"><label class="fl">الرقم القومي / الجواز</label><input class="fc" id="p-nid" type="text" placeholder="29XXXXXXXXXXXX"></div>
+              <div class="fg"><label class="fl">رقم الهاتف *</label><input class="fc" id="p-phone" type="tel" placeholder="010XXXXXXXX"></div>
+              <div class="fg"><label class="fl">هاتف آخر</label><input class="fc" id="p-phone2" type="tel" placeholder="اختياري"></div>
+              <div class="fg"><label class="fl">البريد الإلكتروني</label><input class="fc" id="p-email" type="email" placeholder="اختياري"></div>
+              <div class="fg"><label class="fl">العنوان</label><input class="fc" id="p-addr" type="text" placeholder="المدينة، الحي"></div>
+              <div class="fg"><label class="fl">فصيلة الدم</label><select class="fc" id="p-blood"><option value="">—</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div>
+              <div class="fg"><label class="fl">الطبيب المحول</label><input class="fc" id="p-ref" type="text" placeholder="د. ..."></div>
+              <div class="fg"><label class="fl">نوع التأمين</label><select class="fc" id="p-ins"><option>نقدي</option><option>تأمين صحي</option><option>شركة تأمين</option><option>شبكة طبية</option></select></div>
+            </div>
+            <div class="divider"></div>
+            <div class="fg"><label class="fl">الحالة السريرية / ملاحظات</label><textarea class="fc" id="p-notes" rows="2" placeholder="أعراض، أدوية حالية، حساسيات..."></textarea></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="ch"><div><div class="ct">المرضى المسجلون</div><div class="cte">ALL PATIENTS</div></div>
+            <div class="ca">
+              <input class="fc" id="searchPatient" type="text" style="width:200px" placeholder="بحث بالاسم أو الهاتف..." oninput="filterPatients(this.value)">
+              <span style="color:var(--dim);font-size:11px" id="patCount">0 مريض</span>
+            </div>
+          </div>
+          <div style="padding:0"><table class="dt">
+            <thead><tr><th>رقم المريض</th><th>الاسم الكامل</th><th>العمر</th><th>النوع</th><th>الهاتف</th><th>الطبيب</th><th>وقت التسجيل</th><th>إجراء</th></tr></thead>
+            <tbody id="patientsTBody"></tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <!-- ═══════════ ORDERS ═══════════ -->
+      <div class="page" id="page-orders">
+        <div class="card">
+          <div class="ch"><div><div class="ct">طلبات التحاليل</div><div class="cte">LAB ORDERS</div></div>
+            <div class="ca">
+              <select class="fc btn-sm" id="orderFilter" onchange="loadOrders()" style="width:140px">
+                <option value="">الكل</option>
+                <option value="pending">انتظار</option>
+                <option value="processing">جارٍ</option>
+                <option value="done">جاهز</option>
+                <option value="urgent">عاجل</option>
+              </select>
+              <button class="btn btn-gold btn-sm" onclick="openModal('newOrderModal')">+ طلب جديد</button>
+            </div>
+          </div>
+          <div style="padding:0"><table class="dt">
+            <thead><tr><th>رقم الطلب</th><th>المريض</th><th>التحاليل المطلوبة</th><th>الأولوية</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th><th>إجراء</th></tr></thead>
+            <tbody id="ordersTBody"><tr><td colspan="8" style="text-align:center;padding:30px;color:var(--dim)"><div class="spin"></div></td></tr></tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <!-- ═══════════ RESULTS INPUT ═══════════ -->
+      <div class="page" id="page-results">
+        <div class="card" style="border-color:var(--border)">
+          <div class="ch"><div><div class="ct">إدخال نتائج التحاليل</div><div class="cte">ENTER LAB RESULTS</div></div></div>
+          <div class="cb">
+            <div class="fgrid" style="margin-bottom:16px">
+              <div class="fg"><label class="fl">اختر الطلب / المريض</label>
+                <select class="fc" id="resOrderSel" onchange="loadOrderForResult()">
+                  <option value="">— اختر طلب معلق —</option>
+                </select>
+              </div>
+              <div class="fg"><label class="fl">المريض</label><input class="fc" id="res-patName" readonly placeholder="—"></div>
+              <div class="fg"><label class="fl">التاريخ والوقت</label><input class="fc" id="res-dt" type="datetime-local"></div>
+              <div class="fg"><label class="fl">الطبيب المراجع</label><input class="fc" id="res-doc" placeholder="د. ..."></div>
+            </div>
+            <div id="resFieldsContainer"></div>
+            <div class="divider"></div>
+            <div class="fg"><label class="fl">ملاحظات الطبيب / تفسير</label><textarea class="fc" id="res-notes" rows="2" placeholder="ملاحظات، توصيات..."></textarea></div>
+            <div style="margin-top:14px;display:flex;gap:10px">
+              <button class="btn btn-gold" onclick="saveResults()">💾 حفظ النتائج</button>
+              <button class="btn btn-ghost" onclick="previewReport()">👁️ معاينة التقرير</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══════════ REPORTS / PRINT ═══════════ -->
+      <div class="page" id="page-reports">
+        <div class="card">
+          <div class="ch"><div><div class="ct">التقارير والطباعة</div><div class="cte">REPORTS & PRINT</div></div>
+            <div class="ca">
+              <select class="fc btn-sm" id="repPatSel" style="width:200px" onchange="loadPatientReports()">
+                <option value="">— اختر مريض —</option>
+              </select>
+            </div>
+          </div>
+          <div id="reportsListContainer" class="cb">
+            <div class="empty"><div class="empty-ico">📄</div><div>اختر مريضاً لعرض تقاريره</div></div>
+          </div>
+        </div>
+        <!-- PRINT AREA -->
+        <div id="printArea" style="display:none">
+          <div id="printContent"></div>
+        </div>
+      </div>
+
+      <!-- ═══════════ PATIENTS LIST ═══════════ -->
+      <div class="page" id="page-patients-list">
+        <div class="card">
+          <div class="ch"><div><div class="ct">سجل المرضى الكامل</div><div class="cte">PATIENT REGISTRY</div></div>
+            <div class="ca">
+              <input class="fc btn-sm" id="plSearch" type="text" placeholder="بحث..." style="width:180px" oninput="filterPatients2(this.value)">
+              <span style="color:var(--dim);font-size:11px" id="plCount">0</span>
+            </div>
+          </div>
+          <div style="padding:0"><table class="dt">
+            <thead><tr><th>رقم المريض</th><th>الاسم</th><th>العمر</th><th>الهاتف</th><th>فصيلة الدم</th><th>عدد الزيارات</th><th>آخر زيارة</th><th>إجراء</th></tr></thead>
+            <tbody id="plBody"></tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <!-- ═══════════ BILLING ═══════════ -->
+      <div class="page" id="page-billing">
+        <div class="sg">
+          <div class="sc c-gold"><div class="sc-lbl">💰 إيرادات اليوم</div><div class="sc-val" id="bill-today">0</div></div>
+          <div class="sc c-green"><div class="sc-lbl">✅ مدفوع</div><div class="sc-val" id="bill-paid">0</div></div>
+          <div class="sc c-red"><div class="sc-lbl">❌ غير مدفوع</div><div class="sc-val" id="bill-unpaid">0</div></div>
+          <div class="sc c-amber"><div class="sc-lbl">📊 إجمالي الفواتير</div><div class="sc-val" id="bill-count">0</div></div>
+        </div>
+        <div class="card">
+          <div class="ch"><div><div class="ct">الفواتير</div><div class="cte">INVOICES</div></div></div>
+          <div style="padding:0"><table class="dt">
+            <thead><tr><th>رقم الفاتورة</th><th>المريض</th><th>التحاليل</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>طريقة الدفع</th><th>الحالة</th><th>إجراء</th></tr></thead>
+            <tbody id="billBody"></tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <!-- ═══════════ QC ═══════════ -->
+      <div class="page" id="page-qc">
+        <div class="sg">
+          <div class="sc c-green"><div class="sc-lbl">✅ نتائج QC مقبولة</div><div class="sc-val">96%</div></div>
+          <div class="sc c-amber"><div class="sc-lbl">⚠️ تحذيرات Westgard</div><div class="sc-val">2</div></div>
+          <div class="sc c-red"><div class="sc-lbl">🚨 انتهاكات</div><div class="sc-val">0</div></div>
+        </div>
+        <div class="card"><div class="ch"><div><div class="ct">ضبط الجودة اليومي</div><div class="cte">WESTGARD QUALITY CONTROL</div></div><button class="btn btn-gold btn-sm" onclick="saveQC()">+ إدخال QC</button></div>
+          <div style="padding:0"><table class="dt">
+            <thead><tr><th>الجهاز</th><th>المادة</th><th>المستوى</th><th>القيمة المتوقعة</th><th>القيمة الفعلية</th><th>CV%</th><th>القاعدة</th><th>الحالة</th></tr></thead>
+            <tbody id="qcBody">
+              <tr><td>Cobas c311</td><td>Glucose</td><td>L1</td><td>95.0 ±5</td><td style="color:var(--green);font-weight:700">96.2</td><td>1.8%</td><td>1-2s</td><td><span class="badge b-done">مقبول</span></td></tr>
+              <tr><td>Cobas c311</td><td>Creatinine</td><td>L2</td><td>4.0 ±0.3</td><td style="color:var(--amber);font-weight:700">4.28</td><td>3.2%</td><td>2-2s</td><td><span class="badge b-pend">تحذير</span></td></tr>
+              <tr><td>Sysmex XN</td><td>CBC Blood</td><td>Normal</td><td>WBC 7.0</td><td style="color:var(--green);font-weight:700">7.12</td><td>1.2%</td><td>1-2s</td><td><span class="badge b-done">مقبول</span></td></tr>
+            </tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <!-- ═══════════ DEVICES ═══════════ -->
+      <div class="page" id="page-devices">
+        <div class="g3">
+          <div class="dc" style="border-color:var(--border)"><div style="display:flex;align-items:center;gap:10px"><span style="font-size:26px">🔴</span><div><div style="font-size:13px;font-weight:700">Sysmex XN-1000</div><div style="font-size:10px;color:var(--dim)">Hematology Analyzer</div></div><span class="badge b-done" style="margin-right:auto">يعمل</span></div><div style="font-size:10px;color:var(--dim)">تحميل: <span style="color:var(--txt2)">78%</span></div><div class="pbar2"><div class="pfill pf-g" style="width:78%"></div></div><div style="font-size:10px;color:var(--dim);margin-top:4px">آخر معايرة: اليوم 08:00 | طلبات: 38</div><div style="display:flex;gap:6px;margin-top:6px"><button class="btn btn-ghost btn-xs" style="flex:1">سجل</button><button class="btn btn-outline btn-xs" style="flex:1">معايرة</button></div></div>
+          <div class="dc"><div style="display:flex;align-items:center;gap:10px"><span style="font-size:26px">⚗️</span><div><div style="font-size:13px;font-weight:700">Roche Cobas c311</div><div style="font-size:10px;color:var(--dim)">Chemistry Analyzer</div></div><span class="badge b-done" style="margin-right:auto">يعمل</span></div><div style="font-size:10px;color:var(--dim)">تحميل: <span style="color:var(--txt2)">92%</span></div><div class="pbar2"><div class="pfill pf-c" style="width:92%"></div></div><div style="font-size:10px;color:var(--dim);margin-top:4px">آخر معايرة: أمس | طلبات: 31</div><div style="display:flex;gap:6px;margin-top:6px"><button class="btn btn-ghost btn-xs" style="flex:1">سجل</button><button class="btn btn-outline btn-xs" style="flex:1">معايرة</button></div></div>
+          <div class="dc"><div style="display:flex;align-items:center;gap:10px"><span style="font-size:26px">🛡️</span><div><div style="font-size:13px;font-weight:700">Roche Cobas e411</div><div style="font-size:10px;color:var(--dim)">Immunoassay</div></div><span class="badge b-maint" style="margin-right:auto">صيانة</span></div><div style="font-size:10px;color:var(--dim)">تحميل: <span style="color:var(--amber)">45%</span></div><div class="pbar2"><div class="pfill pf-a" style="width:45%"></div></div><div style="font-size:10px;color:var(--dim);margin-top:4px">Reagent Low — متوقع الانتهاء: 14:00</div><div style="display:flex;gap:6px;margin-top:6px"><button class="btn btn-ghost btn-xs" style="flex:1">سجل</button><button class="btn btn-danger btn-xs" style="flex:1">بلاغ عطل</button></div></div>
+          <div class="dc"><div style="display:flex;align-items:center;gap:10px"><span style="font-size:26px">🩸</span><div><div style="font-size:13px;font-weight:700">STA-R Max Evolution</div><div style="font-size:10px;color:var(--dim)">Coagulation Analyzer</div></div><span class="badge b-done" style="margin-right:auto">يعمل</span></div><div style="font-size:10px;color:var(--dim)">تحميل: <span style="color:var(--txt2)">63%</span></div><div class="pbar2"><div class="pfill pf-o" style="width:63%"></div></div><div style="font-size:10px;color:var(--dim);margin-top:4px">آخر معايرة: اليوم | طلبات: 22</div><div style="display:flex;gap:6px;margin-top:6px"><button class="btn btn-ghost btn-xs" style="flex:1">سجل</button><button class="btn btn-outline btn-xs" style="flex:1">معايرة</button></div></div>
+          <div class="dc"><div style="display:flex;align-items:center;gap:10px"><span style="font-size:26px">🦠</span><div><div style="font-size:13px;font-weight:700">VITEK 2 Compact</div><div style="font-size:10px;color:var(--dim)">Microbiology System</div></div><span class="badge b-done" style="margin-right:auto">يعمل</span></div><div style="font-size:10px;color:var(--dim)">عينات نشطة: <span style="color:var(--txt2)">12</span></div><div class="pbar2"><div class="pfill pf-g" style="width:55%"></div></div><div style="display:flex;gap:6px;margin-top:6px"><button class="btn btn-ghost btn-xs" style="flex:1">سجل</button><button class="btn btn-outline btn-xs" style="flex:1">معايرة</button></div></div>
+          <div class="dc"><div style="display:flex;align-items:center;gap:10px"><span style="font-size:26px">🔬</span><div><div style="font-size:13px;font-weight:700">LIAISON XL</div><div style="font-size:10px;color:var(--dim)">Serology Analyzer</div></div><span class="badge b-done" style="margin-right:auto">يعمل</span></div><div style="font-size:10px;color:var(--dim)">أداء: <span style="color:var(--txt2)">89%</span></div><div class="pbar2"><div class="pfill pf-c" style="width:89%"></div></div><div style="display:flex;gap:6px;margin-top:6px"><button class="btn btn-ghost btn-xs" style="flex:1">سجل</button><button class="btn btn-outline btn-xs" style="flex:1">معايرة</button></div></div>
+        </div>
+      </div>
+
+      <!-- ═══════════ INVENTORY ═══════════ -->
+      <div class="page" id="page-inventory">
+        <div class="card">
+          <div class="ch"><div><div class="ct">المخزون والكيماويات</div><div class="cte">REAGENTS & CONSUMABLES</div></div><button class="btn btn-gold btn-sm" onclick="openModal('addItemModal')">+ إضافة صنف</button></div>
+          <div style="padding:0"><table class="dt">
+            <thead><tr><th>الصنف</th><th>الجهاز</th><th>الكمية</th><th>الحد الأدنى</th><th>تاريخ الانتهاء</th><th>المورد</th><th>الحالة</th><th>إجراء</th></tr></thead>
+            <tbody id="invBody"></tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <!-- ═══════════ SETTINGS ═══════════ -->
+      <div class="page" id="page-settings">
+        <div class="g2">
+          <div class="card">
+            <div class="ch"><div><div class="ct">إعدادات المعمل</div><div class="cte">LAB CONFIGURATION</div></div></div>
+            <div class="cb">
+              <div class="fgrid" style="grid-template-columns:1fr">
+                <div class="fg"><label class="fl">اسم المعمل</label><input class="fc" id="set-labname" type="text"></div>
+                <div class="fg"><label class="fl">رقم الترخيص</label><input class="fc" id="set-lic" type="text"></div>
+                <div class="fg"><label class="fl">العنوان</label><input class="fc" id="set-addr" type="text"></div>
+                <div class="fg"><label class="fl">رقم الهاتف</label><input class="fc" id="set-tel" type="tel"></div>
+                <div class="fg"><label class="fl">المشرف الطبي</label><input class="fc" id="set-sup" type="text"></div>
+                <div class="fg"><label class="fl">شعار رأس التقرير (نص)</label><input class="fc" id="set-header" type="text" placeholder="بسم الله الرحمن الرحيم..."></div>
+              </div>
+              <div style="margin-top:14px"><button class="btn btn-gold" onclick="saveSettings()">💾 حفظ الإعدادات</button></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="ch"><div><div class="ct">بيانات حسابك</div><div class="cte">ACCOUNT INFO</div></div></div>
+            <div class="cb" id="accountInfo" style="font-size:13px;color:var(--txt2);line-height:2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PLACEHOLDERS for clinical depts -->
+      <div class="page" id="page-hematology"><div class="card"><div class="ch"><div><div class="ct">قسم الدم — Hematology</div><div class="cte">CBC · ESR · PERIPHERAL SMEAR · RETIC</div></div><button class="btn btn-gold btn-sm" onclick="openModal('newOrderModal')">+ طلب جديد</button></div><div class="cb"><div id="hemaTable"></div></div></div></div>
+      <div class="page" id="page-biochem"><div class="card"><div class="ch"><div><div class="ct">الكيمياء الحيوية</div><div class="cte">LFT · RFT · LIPIDS · GLUCOSE · CARDIAC</div></div><button class="btn btn-gold btn-sm" onclick="openModal('newOrderModal')">+ طلب جديد</button></div><div class="cb"><div id="biochemTable"></div></div></div></div>
+      <div class="page" id="page-micro"><div class="card"><div class="ch"><div><div class="ct">الميكروبيولوجيا</div><div class="cte">CULTURE · SENSITIVITY · GRAM STAIN</div></div></div><div class="empty"><div class="empty-ico">🦠</div><div>لا توجد طلبات ميكروبيولوجيا حالياً</div></div></div></div>
+      <div class="page" id="page-immunology"><div class="card"><div class="ch"><div><div class="ct">المناعة والهرمونات</div><div class="cte">HORMONES · TUMOR MARKERS · VITAMINS</div></div></div><div class="empty"><div class="empty-ico">🛡️</div><div>لا توجد طلبات مناعة حالياً</div></div></div></div>
+      <div class="page" id="page-urine"><div class="card"><div class="ch"><div><div class="ct">تحاليل البول</div><div class="cte">UA · MICROSCOPY · 24H URINE</div></div></div><div class="empty"><div class="empty-ico">💧</div><div>لا توجد طلبات بول حالياً</div></div></div></div>
+      <div class="page" id="page-coagulation"><div class="card"><div class="ch"><div><div class="ct">التخثر</div><div class="cte">PT · PTT · INR · FIBRINOGEN · D-DIMER</div></div></div><div class="empty"><div class="empty-ico">🩸</div><div>لا توجد طلبات تخثر حالياً</div></div></div></div>
+      <div class="page" id="page-serology"><div class="card"><div class="ch"><div><div class="ct">السيرولوجي</div><div class="cte">HBsAg · HCV · HIV · WIDAL · BRUCELLA</div></div></div><div class="empty"><div class="empty-ico">🔬</div><div>لا توجد طلبات سيرولوجي حالياً</div></div></div></div>
+      <div class="page" id="page-sample"><div class="card"><div class="ch"><div><div class="ct">إدارة العينات</div><div class="cte">COLLECTION · CENTRIFUGE · STORAGE</div></div></div><div class="empty"><div class="empty-ico">🧪</div><div>لا توجد عينات معلقة حالياً</div></div></div></div>
+
+    </div><!-- /content -->
+  </main>
+</div><!-- /app -->
+
+<!-- MODAL: NEW ORDER -->
+<div class="mo" id="newOrderModal">
+  <div class="modal" style="max-width:800px">
+    <div class="mh"><div class="mt">📋 طلب تحليل جديد</div><span class="mc" onclick="closeModal('newOrderModal')">✕</span></div>
+    <div class="mb">
+      <div class="fgrid">
+        <div class="fg"><label class="fl">المريض *</label>
+          <select class="fc" id="ord-pat"><option value="">— اختر مريض —</option></select>
+        </div>
+        <div class="fg"><label class="fl">أولوية الطلب</label>
+          <select class="fc" id="ord-prio"><option value="routine">عادي (Routine)</option><option value="urgent">عاجل (STAT)</option><option value="asap">في أسرع وقت (ASAP)</option></select>
+        </div>
+        <div class="fg"><label class="fl">الطبيب الطالب</label><input class="fc" id="ord-doc" type="text" placeholder="د. ..."></div>
+        <div class="fg"><label class="fl">التشخيص المبدئي</label><input class="fc" id="ord-diag" type="text" placeholder="DM, HTN..."></div>
+      </div>
+      <div class="divider"></div>
+      <div class="fl" style="margin-bottom:12px">اختر التحاليل المطلوبة:</div>
+      <div class="test-grid" id="testGrid"></div>
+      <div class="divider"></div>
+      <div class="fgrid" style="grid-template-columns:1fr 1fr">
+        <div class="fg"><label class="fl">سعر إجمالي (جنيه) *</label><input class="fc" id="ord-price" type="number" placeholder="350" oninput="updateOrderTotal()"></div>
+        <div class="fg"><label class="fl">مدفوع الآن</label><input class="fc" id="ord-paid" type="number" placeholder="0" oninput="updateOrderTotal()"></div>
+      </div>
+      <div id="ord-total-display" style="font-size:12px;color:var(--dim);margin-top:6px"></div>
+      <div class="fg" style="margin-top:12px"><label class="fl">ملاحظات</label><textarea class="fc" id="ord-notes" rows="2" placeholder="أي تعليمات خاصة..."></textarea></div>
+    </div>
+    <div class="mf">
+      <button class="btn btn-ghost" onclick="closeModal('newOrderModal')">إلغاء</button>
+      <button class="btn btn-gold" onclick="submitOrder()">✓ تأكيد الطلب وطباعة ملصقات</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: PATIENT DETAIL -->
+<div class="mo" id="patDetailModal">
+  <div class="modal" style="max-width:700px">
+    <div class="mh"><div class="mt" id="patDetailTitle">ملف المريض</div><span class="mc" onclick="closeModal('patDetailModal')">✕</span></div>
+    <div class="mb" id="patDetailBody"></div>
+    <div class="mf">
+      <button class="btn btn-outline" onclick="openOrderForPatient()">+ طلب تحليل</button>
+      <button class="btn btn-ghost" onclick="closeModal('patDetailModal')">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ADD INVENTORY -->
+<div class="mo" id="addItemModal">
+  <div class="modal" style="max-width:500px">
+    <div class="mh"><div class="mt">📦 إضافة صنف مخزون</div><span class="mc" onclick="closeModal('addItemModal')">✕</span></div>
+    <div class="mb">
+      <div class="fgrid" style="grid-template-columns:1fr">
+        <div class="fg"><label class="fl">اسم الصنف *</label><input class="fc" id="inv-name" type="text" placeholder="CBC Reagent Pack"></div>
+        <div class="fg"><label class="fl">رقم الكاتالوج</label><input class="fc" id="inv-cat" type="text"></div>
+        <div class="fg"><label class="fl">الجهاز المستخدم</label><input class="fc" id="inv-device" type="text" placeholder="Sysmex XN-1000"></div>
+        <div class="fg"><label class="fl">الكمية الحالية *</label><input class="fc" id="inv-qty" type="number" placeholder="20"></div>
+        <div class="fg"><label class="fl">الحد الأدنى للتنبيه</label><input class="fc" id="inv-min" type="number" placeholder="5"></div>
+        <div class="fg"><label class="fl">تاريخ الانتهاء</label><input class="fc" id="inv-exp" type="date"></div>
+        <div class="fg"><label class="fl">المورد</label><input class="fc" id="inv-sup" type="text" placeholder="Roche, Sysmex..."></div>
+      </div>
+    </div>
+    <div class="mf">
+      <button class="btn btn-ghost" onclick="closeModal('addItemModal')">إلغاء</button>
+      <button class="btn btn-gold" onclick="saveInventoryItem()">💾 حفظ</button>
+    </div>
+  </div>
+</div>
+
+<!-- NOTIFICATIONS -->
+<div class="ncon" id="ncon"></div>
+
+<script>
+// ══════════════════════════════════════════
+//  FIREBASE INIT
+// ══════════════════════════════════════════
+const firebaseConfig = {
+  apiKey: "AIzaSyDtyoR3uh3Cb9jPy2nAvw2_4Ine6KVeeaw",
+  authDomain: "adminscriptstarko.firebaseapp.com",
+  databaseURL: "https://adminscriptstarko-default-rtdb.firebaseio.com",
+  projectId: "adminscriptstarko",
+  storageBucket: "adminscriptstarko.appspot.com",
+  messagingSenderId: "310036534754",
+  appId: "1:310036534754:android:45427d91753bb43b4e15bb"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db   = firebase.firestore();
+
+// ── LOADER ──
+const ldMsgs = ['CONNECTING TO FIREBASE...','LOADING LAB MODULES...','SYNCING DEVICES...','LOADING REFERENCE RANGES...','READY ✓'];
+let ldI = 0;
+const ldEl = document.getElementById('ldSt');
+const ldInt = setInterval(() => { if(ldI < ldMsgs.length) ldEl.textContent = ldMsgs[ldI++]; else clearInterval(ldInt); }, 560);
+setTimeout(() => {
+  document.getElementById('loader').classList.add('out');
+  setTimeout(() => { document.getElementById('loader').style.display='none'; checkAuth(); }, 700);
+}, 3000);
+
+// ── CLOCK ──
+setInterval(() => {
+  const n = new Date();
+  document.getElementById('sbTime').textContent = n.toLocaleTimeString('en-US',{hour12:false});
+  document.getElementById('sbDate').textContent = n.toLocaleDateString('ar-EG',{weekday:'short',month:'short',day:'numeric'});
+}, 1000);
+
+// ══════════════════════════════════════════
+//  AUTH
+// ══════════════════════════════════════════
+let CUR = null; // current user object from Firestore
+
+function checkAuth() {
+  auth.onAuthStateChanged(async u => {
+    if (u) {
+      const snap = await db.collection('users').doc(u.uid).get();
+      if (snap.exists) {
+        CUR = { uid: u.uid, email: u.email, ...snap.data() };
+        initApp();
+      } else {
+        showAuthScreen();
+      }
+    } else {
+      showAuthScreen();
+    }
+  });
+}
+function showAuthScreen() {
+  document.getElementById('authScreen').style.display = 'flex';
+  document.getElementById('app').classList.remove('show');
+}
+function authTab(t) {
+  document.querySelectorAll('.auth-tab').forEach(e=>e.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('loginForm').style.display = t==='login' ? 'block':'none';
+  document.getElementById('regForm').style.display   = t==='register' ? 'block':'none';
+}
+async function doLogin() {
+  const em = document.getElementById('lEmail').value.trim();
+  const pw = document.getElementById('lPass').value;
+  const err = document.getElementById('loginErr');
+  const btn = document.getElementById('loginBtn');
+  err.style.display='none';
+  if(!em||!pw){ err.textContent='يرجى إدخال البريد وكلمة المرور'; err.style.display='block'; return; }
+  btn.innerHTML='<div class="spin"></div>';
+  try {
+    await auth.signInWithEmailAndPassword(em, pw);
+  } catch(e) {
+    err.textContent = arabicFirebaseError(e.code);
+    err.style.display='block';
+    btn.innerHTML='🔐 دخول';
+  }
+}
+async function doRegister() {
+  const name=document.getElementById('rName').value.trim();
+  const role=document.getElementById('rRole').value;
+  const lab=document.getElementById('rLab').value.trim();
+  const em=document.getElementById('rEmail').value.trim();
+  const pw=document.getElementById('rPass').value;
+  const err=document.getElementById('regErr');
+  const btn=document.getElementById('regBtn');
+  err.style.display='none';
+  if(!name||!lab||!em||!pw){ err.textContent='يرجى تعبئة جميع الحقول المطلوبة'; err.style.display='block'; return; }
+  if(pw.length<6){ err.textContent='كلمة المرور يجب أن تكون 6 أحرف على الأقل'; err.style.display='block'; return; }
+  btn.innerHTML='<div class="spin"></div>';
+  try {
+    const uc = await auth.createUserWithEmailAndPassword(em, pw);
+    await db.collection('users').doc(uc.user.uid).set({ name, role, labName: lab, email: em, createdAt: new Date().toISOString() });
+    // إنشاء إعدادات المعمل
+    await db.collection('settings').doc(uc.user.uid).set({ labName: lab, supervisor: name, address:'', tel:'', header:'بسم الله الرحمن الرحيم', license:'' });
+    notif('s','مرحباً '+name+' — تم إنشاء حسابك بنجاح ✓');
+  } catch(e) {
+    err.textContent = arabicFirebaseError(e.code);
+    err.style.display='block';
+    btn.innerHTML='✨ إنشاء الحساب';
+  }
+}
+function arabicFirebaseError(code) {
+  const m = { 'auth/email-already-in-use':'هذا البريد الإلكتروني مسجل بالفعل', 'auth/wrong-password':'كلمة المرور غير صحيحة', 'auth/user-not-found':'لا يوجد حساب بهذا البريد', 'auth/invalid-email':'بريد إلكتروني غير صحيح', 'auth/too-many-requests':'محاولات كثيرة — حاول لاحقاً' };
+  return m[code] || 'حدث خطأ — '+code;
+}
+async function doLogout() {
+  await auth.signOut();
+  CUR = null;
+  showAuthScreen();
+}
+
+// ══════════════════════════════════════════
+//  INIT APP
+// ══════════════════════════════════════════
+function initApp() {
+  document.getElementById('authScreen').style.display='none';
+  document.getElementById('app').classList.add('show');
+  // Fill sidebar user
+  const avColors = { owner:'av-gold', doctor:'av-gold', tech:'av-cyan', receptionist:'av-green' };
+  document.getElementById('sbAv').className = 'av '+(avColors[CUR.role]||'av-gold');
+  document.getElementById('sbAv').textContent = CUR.name ? CUR.name.substring(0,2) : '—';
+  document.getElementById('sbName').textContent = CUR.name || '—';
+  const roles = { owner:'صاحب المعمل • OWNER', doctor:'دكتور • DOCTOR', tech:'فني تحاليل • TECH', receptionist:'استقبال • RECEPTIONIST' };
+  document.getElementById('sbRole').textContent = roles[CUR.role]||CUR.role;
+  loadSettings();
+  loadDashboard();
+  buildTestGrid();
+  loadOrdersSelect();
+  loadInventory();
+  loadBilling();
+  notif('s','أهلاً '+CUR.name+' — تم الاتصال بقاعدة البيانات ✓');
+}
+
+// ══════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════
+function nav(p, el) {
+  document.querySelectorAll('.page').forEach(e=>e.classList.remove('act'));
+  document.querySelectorAll('.ni').forEach(e=>e.classList.remove('act'));
+  const t = document.getElementById('page-'+p); if(t) t.classList.add('act');
+  if(el) el.classList.add('act');
+  const titles = { dashboard:'لوحة التحكم',reception:'استقبال المرضى',orders:'طلبات التحاليل',sample:'إدارة العينات',results:'إدخال النتائج',reports:'التقارير والطباعة',hematology:'قسم الدم',biochem:'الكيمياء الحيوية',micro:'الميكروبيولوجيا',immunology:'المناعة والهرمونات',urine:'تحاليل البول',coagulation:'التخثر',serology:'السيرولوجي',devices:'الأجهزة',inventory:'المخزون',billing:'الفواتير','patients-list':'سجل المرضى',qc:'ضبط الجودة',settings:'الإعدادات' };
+  const en = { dashboard:'DASHBOARD',reception:'RECEPTION',orders:'ORDERS',sample:'SAMPLE MANAGEMENT',results:'ENTER RESULTS',reports:'REPORTS & PRINT',hematology:'HEMATOLOGY',biochem:'BIOCHEMISTRY',micro:'MICROBIOLOGY',immunology:'IMMUNOLOGY',urine:'URINALYSIS',coagulation:'COAGULATION',serology:'SEROLOGY',devices:'DEVICES',inventory:'INVENTORY',billing:'BILLING','patients-list':'PATIENT REGISTRY',qc:'QUALITY CONTROL',settings:'SETTINGS' };
+  document.getElementById('pgTitle').innerHTML = (titles[p]||p)+' — <span>'+(en[p]||'')+'</span>';
+  if(p==='reception') loadPatients();
+  if(p==='orders') loadOrders();
+  if(p==='results') { loadOrdersSelect(); setNowDT(); }
+  if(p==='reports') loadReportPatients();
+  if(p==='patients-list') loadPatients2();
+  if(p==='billing') loadBilling();
+  if(p==='settings') loadSettingsPage();
+  if(p==='hematology') loadDeptTable('hemaTable','hematology');
+  if(p==='biochem') loadDeptTable('biochemTable','biochemistry');
+}
+
+// ══════════════════════════════════════════
+//  SETTINGS
+// ══════════════════════════════════════════
+let labSettings = {};
+async function loadSettings() {
+  const s = await db.collection('settings').doc(CUR.uid).get();
+  if(s.exists) {
+    labSettings = s.data();
+    document.getElementById('labNameSb').textContent = labSettings.labName||'';
+  }
+}
+async function loadSettingsPage() {
+  const s = await db.collection('settings').doc(CUR.uid).get();
+  if(s.exists) {
+    const d = s.data();
+    document.getElementById('set-labname').value = d.labName||'';
+    document.getElementById('set-lic').value = d.license||'';
+    document.getElementById('set-addr').value = d.address||'';
+    document.getElementById('set-tel').value = d.tel||'';
+    document.getElementById('set-sup').value = d.supervisor||'';
+    document.getElementById('set-header').value = d.header||'';
+  }
+  document.getElementById('accountInfo').innerHTML = `
+    <div><b>الاسم:</b> ${CUR.name}</div>
+    <div><b>البريد:</b> ${CUR.email}</div>
+    <div><b>الدور:</b> ${CUR.role}</div>
+    <div><b>تاريخ الإنشاء:</b> ${CUR.createdAt ? new Date(CUR.createdAt).toLocaleDateString('ar-EG') : '—'}</div>
+    <div><b>UID:</b> <span style="font-family:monospace;font-size:10px;color:var(--dim)">${CUR.uid}</span></div>
+  `;
+}
+async function saveSettings() {
+  await db.collection('settings').doc(CUR.uid).set({
+    labName: document.getElementById('set-labname').value,
+    license: document.getElementById('set-lic').value,
+    address: document.getElementById('set-addr').value,
+    tel: document.getElementById('set-tel').value,
+    supervisor: document.getElementById('set-sup').value,
+    header: document.getElementById('set-header').value,
+  });
+  labSettings = { ...labSettings, labName: document.getElementById('set-labname').value };
+  document.getElementById('labNameSb').textContent = labSettings.labName||'';
+  notif('s','تم حفظ الإعدادات بنجاح ✓');
+}
+
+// ══════════════════════════════════════════
+//  DASHBOARD
+// ══════════════════════════════════════════
+async function loadDashboard() {
+  const today = new Date().toISOString().split('T')[0];
+  const [pSnap, oSnap] = await Promise.all([
+    db.collection('patients').where('uid','==',CUR.uid).where('date','>=',today).get(),
+    db.collection('orders').where('uid','==',CUR.uid).get()
+  ]);
+  const todayOrders = oSnap.docs.filter(d => d.data().date?.startsWith(today));
+  const done = todayOrders.filter(d => d.data().status==='done');
+  const urgent = todayOrders.filter(d => d.data().priority==='urgent');
+  const rev = todayOrders.reduce((s,d)=>s+(d.data().paid||0),0);
+
+  document.getElementById('ds-patients').textContent = pSnap.size;
+  document.getElementById('ds-orders').textContent = todayOrders.length;
+  document.getElementById('ds-done').textContent = done.length;
+  document.getElementById('ds-urgent').textContent = urgent.length;
+  document.getElementById('ds-rev').textContent = rev.toLocaleString();
+  document.getElementById('nb-reception').textContent = pSnap.size;
+  document.getElementById('nb-orders').textContent = todayOrders.filter(d=>d.data().status!=='done').length;
+  document.getElementById('nb-sample').textContent = todayOrders.filter(d=>d.data().status==='pending').length;
+
+  // Recent orders
+  const rOrders = oSnap.docs.sort((a,b)=>b.data().date?.localeCompare(a.data().date)).slice(0,6);
+  const tbody = document.getElementById('dashOrdersBody');
+  if(rOrders.length === 0) { tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--dim);padding:20px">لا توجد طلبات</td></tr>'; }
+  else {
+    tbody.innerHTML = rOrders.map(d=>{ const r=d.data();
+      return `<tr onclick="openPatientByOrder('${d.id}')" style="cursor:pointer">
+        <td><span class="ptag">${d.id.substring(0,8).toUpperCase()}</span></td>
+        <td style="font-weight:600;color:var(--txt)">${r.patientName||'—'}</td>
+        <td style="font-size:11px;color:var(--txt2)">${(r.tests||[]).slice(0,2).join(', ')}${(r.tests||[]).length>2?'...':''}</td>
+        <td>${statusBadge(r.status,r.priority)}</td>
+        <td style="font-family:monospace;font-size:11px;color:var(--cyan)">${r.date ? r.date.substring(11,16) : '—'}</td>
+      </tr>`;
+    }).join('');
+  }
+  // Recent patients
+  const rPats = pSnap.docs.sort((a,b)=>b.data().date?.localeCompare(a.data().date)).slice(0,6);
+  const pb = document.getElementById('dashPatientsBody');
+  if(rPats.length===0) { pb.innerHTML='<tr><td colspan="4" style="text-align:center;color:var(--dim);padding:20px">لا يوجد مرضى اليوم</td></tr>'; }
+  else {
+    pb.innerHTML = rPats.map(d=>{ const r=d.data(); const age = r.dob ? Math.floor((Date.now()-new Date(r.dob))/(365.25*24*3600*1000)) : '—';
+      return `<tr><td style="font-weight:600;color:var(--txt)">${r.fname||''} ${r.lname||''}</td><td>${age} سنة</td><td>${r.sex||'—'}</td><td style="font-family:monospace;font-size:11px;color:var(--cyan)">${r.date ? r.date.substring(11,16) : '—'}</td></tr>`;
+    }).join('');
+  }
+}
+
+// ══════════════════════════════════════════
+//  PATIENTS
+// ══════════════════════════════════════════
+let allPatients = [];
+async function savePatient() {
+  const fname = document.getElementById('p-fname').value.trim();
+  const lname = document.getElementById('p-lname').value.trim();
+  const phone = document.getElementById('p-phone').value.trim();
+  if(!fname||!lname||!phone){ notif('e','يرجى إدخال الاسم ورقم الهاتف على الأقل'); return; }
+  const data = {
+    uid: CUR.uid, fname, lname, phone,
+    phone2: document.getElementById('p-phone2').value.trim(),
+    email: document.getElementById('p-email').value.trim(),
+    dob: document.getElementById('p-dob').value,
+    sex: document.getElementById('p-sex').value,
+    nid: document.getElementById('p-nid').value.trim(),
+    address: document.getElementById('p-addr').value.trim(),
+    blood: document.getElementById('p-blood').value,
+    refDoctor: document.getElementById('p-ref').value.trim(),
+    insurance: document.getElementById('p-ins').value,
+    notes: document.getElementById('p-notes').value.trim(),
+    date: new Date().toISOString(),
+    visits: 1
+  };
+  const ref = await db.collection('patients').add(data);
+  notif('s',`تم تسجيل المريض: ${fname} ${lname} — رقم: ${ref.id.substring(0,8).toUpperCase()}`);
+  ['p-fname','p-lname','p-phone','p-phone2','p-email','p-dob','p-nid','p-addr','p-ref','p-notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('p-blood').value='';
+  loadPatients();
+}
+async function loadPatients() {
+  const snap = await db.collection('patients').where('uid','==',CUR.uid).orderBy('date','desc').get();
+  allPatients = snap.docs.map(d=>({id:d.id,...d.data()}));
+  renderPatients(allPatients);
+  // fill order select
+  const sel = document.getElementById('ord-pat');
+  sel.innerHTML = '<option value="">— اختر مريض —</option>' + allPatients.map(p=>`<option value="${p.id}">${p.fname} ${p.lname} — ${p.phone}</option>`).join('');
+}
+function renderPatients(arr) {
+  document.getElementById('patCount').textContent = arr.length + ' مريض';
+  const tb = document.getElementById('patientsTBody');
+  if(arr.length===0){ tb.innerHTML='<tr><td colspan="8" style="text-align:center;color:var(--dim);padding:24px">لا يوجد مرضى</td></tr>'; return; }
+  tb.innerHTML = arr.map(p=>{
+    const age = p.dob ? Math.floor((Date.now()-new Date(p.dob))/(365.25*24*3600*1000)) : '—';
+    return `<tr>
+      <td><span class="ptag">${p.id.substring(0,8).toUpperCase()}</span></td>
+      <td style="font-weight:600;color:var(--txt);cursor:pointer" onclick="openPatientDetail('${p.id}')">${p.fname} ${p.lname}</td>
+      <td>${age} سنة</td><td>${p.sex||'—'}</td>
+      <td style="font-family:monospace;font-size:11px">${p.phone||'—'}</td>
+      <td style="font-size:11px">${p.refDoctor||'—'}</td>
+      <td style="font-family:monospace;font-size:11px;color:var(--cyan)">${p.date ? new Date(p.date).toLocaleString('ar-EG',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '—'}</td>
+      <td><div style="display:flex;gap:5px">
+        <button class="btn btn-outline btn-xs" onclick="openPatientDetail('${p.id}')">ملف</button>
+        <button class="btn btn-gold btn-xs" onclick="openOrderForPatientId('${p.id}')">طلب</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+function filterPatients(q) {
+  if(!q) { renderPatients(allPatients); return; }
+  const f = allPatients.filter(p=>(p.fname+' '+p.lname+p.phone+p.nid).toLowerCase().includes(q.toLowerCase()));
+  renderPatients(f);
+}
+// patients-list
+async function loadPatients2() {
+  const snap = await db.collection('patients').where('uid','==',CUR.uid).orderBy('date','desc').get();
+  const arr = snap.docs.map(d=>({id:d.id,...d.data()}));
+  document.getElementById('plCount').textContent = arr.length;
+  const tb = document.getElementById('plBody');
+  tb.innerHTML = arr.map(p=>{
+    const age = p.dob ? Math.floor((Date.now()-new Date(p.dob))/(365.25*24*3600*1000)) : '—';
+    return `<tr>
+      <td><span class="ptag">${p.id.substring(0,8).toUpperCase()}</span></td>
+      <td style="font-weight:600;color:var(--txt);cursor:pointer" onclick="openPatientDetail('${p.id}')">${p.fname} ${p.lname}</td>
+      <td>${age}</td><td style="font-family:monospace;font-size:11px">${p.phone||'—'}</td>
+      <td><span style="color:var(--red);font-weight:700">${p.blood||'—'}</span></td>
+      <td>${p.visits||1}</td>
+      <td style="font-family:monospace;font-size:11px;color:var(--cyan)">${p.date ? new Date(p.date).toLocaleDateString('ar-EG') : '—'}</td>
+      <td><button class="btn btn-outline btn-xs" onclick="openPatientDetail('${p.id}')">عرض</button></td>
+    </tr>`;
+  }).join('');
+}
+function filterPatients2(q) { loadPatients2(); } // simple reload
+
+// PATIENT DETAIL MODAL
+let selectedPatientId = '';
+async function openPatientDetail(pid) {
+  selectedPatientId = pid;
+  const snap = await db.collection('patients').doc(pid).get();
+  const p = snap.data();
+  const age = p.dob ? Math.floor((Date.now()-new Date(p.dob))/(365.25*24*3600*1000)) : '—';
+  document.getElementById('patDetailTitle').textContent = `ملف المريض — ${p.fname} ${p.lname}`;
+  document.getElementById('patDetailBody').innerHTML = `
+    <div class="g2" style="gap:12px;font-size:12px">
+      <div><div style="color:var(--dim);font-size:10px">رقم المريض</div><div style="color:var(--gold);font-family:monospace">${pid.substring(0,8).toUpperCase()}</div></div>
+      <div><div style="color:var(--dim);font-size:10px">الاسم</div><div style="font-weight:700;color:var(--txt)">${p.fname} ${p.lname}</div></div>
+      <div><div style="color:var(--dim);font-size:10px">العمر / النوع</div><div>${age} سنة — ${p.sex||'—'}</div></div>
+      <div><div style="color:var(--dim);font-size:10px">الهاتف</div><div style="font-family:monospace">${p.phone||'—'} ${p.phone2?'/ '+p.phone2:''}</div></div>
+      <div><div style="color:var(--dim);font-size:10px">فصيلة الدم</div><div style="color:var(--red);font-weight:700;font-size:16px">${p.blood||'—'}</div></div>
+      <div><div style="color:var(--dim);font-size:10px">التأمين</div><div>${p.insurance||'—'}</div></div>
+      <div><div style="color:var(--dim);font-size:10px">الطبيب المحول</div><div>${p.refDoctor||'—'}</div></div>
+      <div><div style="color:var(--dim);font-size:10px">العنوان</div><div>${p.address||'—'}</div></div>
+    </div>
+    ${p.notes ? `<div style="margin-top:12px;padding:10px;background:var(--panel);border-radius:6px;font-size:11px;color:var(--txt2)"><b>ملاحظات:</b> ${p.notes}</div>` : ''}
+  `;
+  openModal('patDetailModal');
+}
+function openOrderForPatient() { closeModal('patDetailModal'); openOrderForPatientId(selectedPatientId); }
+function openOrderForPatientId(pid) {
+  const p = allPatients.find(x=>x.id===pid);
+  if(p) {
+    document.getElementById('ord-pat').value = pid;
+    openModal('newOrderModal');
+  } else { loadPatients().then(()=>{ document.getElementById('ord-pat').value=pid; openModal('newOrderModal'); }); }
+}
+
+// ══════════════════════════════════════════
+//  ORDERS
+// ══════════════════════════════════════════
+const TESTS_CATALOG = [
+  {id:'cbc', name:'CBC — صورة الدم', dept:'hematology', price:80, fields:[
+    {key:'wbc',label:'WBC — كريات بيضاء',unit:'10³/µL',ref:'4.0–11.0'},
+    {key:'rbc',label:'RBC — كريات حمراء',unit:'10⁶/µL',ref:'4.5–5.5 (ذ) / 4.0–5.0 (أ)'},
+    {key:'hgb',label:'HGB — هيموجلوبين',unit:'g/dL',ref:'13.5–17.5 (ذ) / 12–16 (أ)'},
+    {key:'hct',label:'HCT — هيماتوكريت',unit:'%',ref:'41–53 (ذ) / 36–46 (أ)'},
+    {key:'mcv',label:'MCV',unit:'fL',ref:'80–100'},
+    {key:'mch',label:'MCH',unit:'pg',ref:'27–33'},
+    {key:'mchc',label:'MCHC',unit:'g/dL',ref:'31.5–36'},
+    {key:'rdw',label:'RDW',unit:'%',ref:'11.5–14.5'},
+    {key:'plt',label:'PLT — صفائح',unit:'10³/µL',ref:'150–400'},
+    {key:'neu',label:'Neutrophils %',unit:'%',ref:'55–70'},
+    {key:'lym',label:'Lymphocytes %',unit:'%',ref:'20–40'},
+    {key:'mono',label:'Monocytes %',unit:'%',ref:'2–8'},
+    {key:'eos',label:'Eosinophils %',unit:'%',ref:'1–4'},
+    {key:'baso',label:'Basophils %',unit:'%',ref:'0–1'},
+  ]},
+  {id:'esr', name:'ESR — ترسيب', dept:'hematology', price:30, fields:[{key:'esr',label:'ESR',unit:'mm/h',ref:'< 15 (ذ) / < 20 (أ)'}]},
+  {id:'lft', name:'LFT — وظائف الكبد', dept:'biochemistry', price:120, fields:[
+    {key:'alt',label:'ALT (SGPT)',unit:'U/L',ref:'7–56'},
+    {key:'ast',label:'AST (SGOT)',unit:'U/L',ref:'10–40'},
+    {key:'alp',label:'ALP',unit:'U/L',ref:'44–147'},
+    {key:'ggt',label:'GGT',unit:'U/L',ref:'9–48'},
+    {key:'tbil',label:'Total Bilirubin',unit:'mg/dL',ref:'0.2–1.2'},
+    {key:'dbil',label:'Direct Bilirubin',unit:'mg/dL',ref:'0–0.3'},
+    {key:'ibil',label:'Indirect Bilirubin',unit:'mg/dL',ref:'0.2–0.9'},
+    {key:'tp',label:'Total Protein',unit:'g/dL',ref:'6.3–8.2'},
+    {key:'alb',label:'Albumin',unit:'g/dL',ref:'3.5–5.0'},
+    {key:'glob',label:'Globulin',unit:'g/dL',ref:'2.3–3.5'},
+  ]},
+  {id:'rft', name:'RFT — وظائف الكلى', dept:'biochemistry', price:100, fields:[
+    {key:'crea',label:'Creatinine',unit:'mg/dL',ref:'0.7–1.2 (ذ) / 0.5–1.0 (أ)'},
+    {key:'urea',label:'Urea',unit:'mg/dL',ref:'10–50'},
+    {key:'bun',label:'BUN',unit:'mg/dL',ref:'7–25'},
+    {key:'ua',label:'Uric Acid',unit:'mg/dL',ref:'3.5–7.2 (ذ) / 2.6–6.0 (أ)'},
+    {key:'egfr',label:'eGFR',unit:'mL/min',ref:'> 60'},
+  ]},
+  {id:'lipid', name:'Lipid Profile — دهون', dept:'biochemistry', price:110, fields:[
+    {key:'tchol',label:'Total Cholesterol',unit:'mg/dL',ref:'< 200'},
+    {key:'hdl',label:'HDL Cholesterol',unit:'mg/dL',ref:'> 40 (ذ) / > 50 (أ)'},
+    {key:'ldl',label:'LDL Cholesterol',unit:'mg/dL',ref:'< 100'},
+    {key:'trig',label:'Triglycerides',unit:'mg/dL',ref:'< 150'},
+    {key:'vldl',label:'VLDL',unit:'mg/dL',ref:'2–30'},
+  ]},
+  {id:'glucose', name:'Glucose — سكر صيام', dept:'biochemistry', price:25, fields:[{key:'glu',label:'Fasting Glucose',unit:'mg/dL',ref:'70–100'}]},
+  {id:'hba1c', name:'HbA1c — سكر تراكمي', dept:'biochemistry', price:90, fields:[{key:'hba1c',label:'HbA1c',unit:'%',ref:'< 5.7'}]},
+  {id:'cmp', name:'CMP — شامل', dept:'biochemistry', price:180, fields:[
+    {key:'glu2',label:'Glucose',unit:'mg/dL',ref:'70–100'},
+    {key:'crea2',label:'Creatinine',unit:'mg/dL',ref:'0.7–1.2'},
+    {key:'bun2',label:'BUN',unit:'mg/dL',ref:'7–25'},
+    {key:'na',label:'Sodium',unit:'mEq/L',ref:'136–145'},
+    {key:'k',label:'Potassium',unit:'mEq/L',ref:'3.5–5.1'},
+    {key:'cl',label:'Chloride',unit:'mEq/L',ref:'98–107'},
+    {key:'ca',label:'Calcium',unit:'mg/dL',ref:'8.5–10.2'},
+    {key:'phos',label:'Phosphorus',unit:'mg/dL',ref:'2.5–4.5'},
+    {key:'alt2',label:'ALT',unit:'U/L',ref:'7–56'},
+    {key:'alb2',label:'Albumin',unit:'g/dL',ref:'3.5–5.0'},
+  ]},
+  {id:'tsh', name:'TSH — غدة درقية', dept:'immunology', price:80, fields:[{key:'tsh',label:'TSH',unit:'mIU/L',ref:'0.4–4.0'}]},
+  {id:'thyroid', name:'Thyroid Full — T3/T4/TSH', dept:'immunology', price:180, fields:[
+    {key:'tsh2',label:'TSH',unit:'mIU/L',ref:'0.4–4.0'},
+    {key:'ft4',label:'Free T4',unit:'ng/dL',ref:'0.8–1.8'},
+    {key:'ft3',label:'Free T3',unit:'pg/mL',ref:'2.3–4.2'},
+  ]},
+  {id:'vitd', name:'Vitamin D', dept:'immunology', price:120, fields:[{key:'vitd',label:'25-OH Vitamin D',unit:'ng/mL',ref:'30–100'}]},
+  {id:'vitb12', name:'Vitamin B12', dept:'immunology', price:100, fields:[{key:'vitb12',label:'Vitamin B12',unit:'pg/mL',ref:'211–911'}]},
+  {id:'iron', name:'Iron Studies — حديد', dept:'biochemistry', price:120, fields:[
+    {key:'si',label:'Serum Iron',unit:'µg/dL',ref:'60–170'},
+    {key:'tibc',label:'TIBC',unit:'µg/dL',ref:'250–370'},
+    {key:'ferr',label:'Ferritin',unit:'ng/mL',ref:'12–300 (ذ) / 12–150 (أ)'},
+    {key:'sat',label:'Transferrin Saturation',unit:'%',ref:'20–50'},
+  ]},
+  {id:'crp', name:'CRP — بروتين التهابي', dept:'immunology', price:60, fields:[{key:'crp',label:'CRP',unit:'mg/L',ref:'< 5'}]},
+  {id:'pt', name:'PT / INR', dept:'coagulation', price:80, fields:[
+    {key:'pt',label:'Prothrombin Time',unit:'sec',ref:'11–13.5'},
+    {key:'inr',label:'INR',unit:'',ref:'0.8–1.2'},
+    {key:'pc',label:'Prothrombin %',unit:'%',ref:'70–130'},
+  ]},
+  {id:'ptt', name:'APTT', dept:'coagulation', price:80, fields:[{key:'aptt',label:'APTT',unit:'sec',ref:'25–35'}]},
+  {id:'ddimer', name:'D-Dimer', dept:'coagulation', price:140, fields:[{key:'ddimer',label:'D-Dimer',unit:'µg/mL',ref:'< 0.5'}]},
+  {id:'ua', name:'Urine Analysis — تحليل بول', dept:'urine', price:50, fields:[
+    {key:'ua-color',label:'Color',unit:'',ref:'Yellow'},
+    {key:'ua-ph',label:'pH',unit:'',ref:'4.5–8.0'},
+    {key:'ua-sg',label:'Specific Gravity',unit:'',ref:'1.005–1.030'},
+    {key:'ua-prot',label:'Protein',unit:'',ref:'Negative'},
+    {key:'ua-glu',label:'Glucose',unit:'',ref:'Negative'},
+    {key:'ua-ket',label:'Ketones',unit:'',ref:'Negative'},
+    {key:'ua-bld',label:'Blood',unit:'',ref:'Negative'},
+    {key:'ua-wbc',label:'WBC (HPF)',unit:'/HPF',ref:'0–5'},
+    {key:'ua-rbc',label:'RBC (HPF)',unit:'/HPF',ref:'0–3'},
+    {key:'ua-bact',label:'Bacteria',unit:'',ref:'None'},
+    {key:'ua-cast',label:'Casts',unit:'',ref:'None'},
+  ]},
+  {id:'hbsag', name:'HBsAg — التهاب ب', dept:'serology', price:80, fields:[{key:'hbsag',label:'HBsAg',unit:'',ref:'Negative'}]},
+  {id:'hcv', name:'HCV Ab — التهاب ج', dept:'serology', price:90, fields:[{key:'hcv',label:'HCV Antibody',unit:'',ref:'Negative'}]},
+  {id:'hiv', name:'HIV 1+2', dept:'serology', price:120, fields:[{key:'hiv',label:'HIV 1+2 Ag/Ab',unit:'',ref:'Non-Reactive'}]},
+  {id:'widal', name:'Widal — تيفويد', dept:'serology', price:60, fields:[
+    {key:'widal-to',label:'TO',unit:'',ref:'< 1:80'},
+    {key:'widal-th',label:'TH',unit:'',ref:'< 1:80'},
+    {key:'widal-ah',label:'AH',unit:'',ref:'< 1:80'},
+    {key:'widal-bh',label:'BH',unit:'',ref:'< 1:80'},
+  ]},
+  {id:'brucella', name:'Brucella — بروسيلا', dept:'serology', price:80, fields:[{key:'bruc',label:'Brucella Ab',unit:'Titer',ref:'< 1:80'}]},
+  {id:'psa', name:'PSA — بروستاتا', dept:'immunology', price:130, fields:[
+    {key:'tpsa',label:'Total PSA',unit:'ng/mL',ref:'< 4.0'},
+    {key:'fpsa',label:'Free PSA',unit:'ng/mL',ref:'—'},
+  ]},
+  {id:'cortisol', name:'Cortisol — كورتيزول', dept:'immunology', price:110, fields:[{key:'cortisol',label:'Cortisol (AM)',unit:'µg/dL',ref:'6–23'}]},
+  {id:'insulin', name:'Insulin — أنسولين', dept:'immunology', price:100, fields:[{key:'insulin',label:'Insulin',unit:'µIU/mL',ref:'2.6–24.9'}]},
+  {id:'cardiac', name:'Cardiac Enzymes — قلبية', dept:'biochemistry', price:200, fields:[
+    {key:'troponin',label:'Troponin I/T',unit:'ng/mL',ref:'< 0.04'},
+    {key:'ck',label:'CK-MB',unit:'U/L',ref:'< 25'},
+    {key:'ldh',label:'LDH',unit:'U/L',ref:'140–280'},
+  ]},
+  {id:'preg', name:'Pregnancy Test — حمل', dept:'immunology', price:50, fields:[{key:'preg',label:'Beta-hCG',unit:'mIU/mL',ref:'< 5 (غير حامل)'}]},
+  {id:'culture', name:'Culture & Sensitivity — ميكروب', dept:'microbiology', price:150, fields:[
+    {key:'cult-org',label:'Organism',unit:'',ref:'No Growth'},
+    {key:'cult-amp',label:'Ampicillin',unit:'',ref:'S/R/I'},
+    {key:'cult-amoxi',label:'Amoxicillin',unit:'',ref:'S/R/I'},
+    {key:'cult-cipro',label:'Ciprofloxacin',unit:'',ref:'S/R/I'},
+    {key:'cult-gent',label:'Gentamicin',unit:'',ref:'S/R/I'},
+  ]},
+];
+
+function buildTestGrid() {
+  document.getElementById('testGrid').innerHTML = TESTS_CATALOG.map(t=>`
+    <label class="test-item" id="tl-${t.id}">
+      <input type="checkbox" value="${t.id}" onchange="testToggle(this,'${t.id}')">
+      ${t.name}
+      <span style="margin-right:auto;color:var(--dim);font-size:9px">${t.price} ج</span>
+    </label>
+  `).join('');
+}
+function testToggle(cb, id) {
+  const lbl = document.getElementById('tl-'+id);
+  lbl.classList.toggle('sel', cb.checked);
+  updateOrderTotal();
+}
+function updateOrderTotal() {
+  const selected = [...document.querySelectorAll('#testGrid input:checked')].map(c=>c.value);
+  const autoPrice = selected.reduce((s,id)=>{ const t=TESTS_CATALOG.find(x=>x.id===id); return s+(t?t.price:0); },0);
+  const manPrice = parseFloat(document.getElementById('ord-price').value)||0;
+  const paid = parseFloat(document.getElementById('ord-paid').value)||0;
+  const total = manPrice || autoPrice;
+  const rem = total - paid;
+  document.getElementById('ord-total-display').textContent = `السعر الإجمالي المقترح: ${autoPrice} ج | المتبقي: ${Math.max(0,rem)} ج`;
+  if(!manPrice) document.getElementById('ord-price').placeholder = autoPrice;
+}
+async function submitOrder() {
+  const patId = document.getElementById('ord-pat').value;
+  if(!patId){ notif('e','يرجى اختيار المريض'); return; }
+  const selected = [...document.querySelectorAll('#testGrid input:checked')].map(c=>c.value);
+  if(!selected.length){ notif('e','يرجى اختيار تحليل واحد على الأقل'); return; }
+  const pat = allPatients.find(p=>p.id===patId) || {};
+  const price = parseFloat(document.getElementById('ord-price').value) || selected.reduce((s,id)=>{ const t=TESTS_CATALOG.find(x=>x.id===id); return s+(t?t.price:0); },0);
+  const paid = parseFloat(document.getElementById('ord-paid').value)||0;
+  const data = {
+    uid: CUR.uid, patientId: patId,
+    patientName: (pat.fname||'')+' '+(pat.lname||''),
+    tests: selected.map(id=>TESTS_CATALOG.find(t=>t.id===id)?.name||id),
+    testIds: selected,
+    priority: document.getElementById('ord-prio').value,
+    doctor: document.getElementById('ord-doc').value,
+    diagnosis: document.getElementById('ord-diag').value,
+    notes: document.getElementById('ord-notes').value,
+    price, paid, remaining: price-paid,
+    status: document.getElementById('ord-prio').value==='urgent' ? 'urgent' : 'pending',
+    date: new Date().toISOString(),
+  };
+  const ref = await db.collection('orders').add(data);
+  closeModal('newOrderModal');
+  notif('s',`تم تسجيل الطلب: ${ref.id.substring(0,8).toUpperCase()} ✓`);
+  setTimeout(()=>notif('i','جارٍ طباعة ملصقات العينات...'),800);
+  // reset
+  document.querySelectorAll('#testGrid input').forEach(c=>{ c.checked=false; document.getElementById('tl-'+c.value).classList.remove('sel'); });
+  document.getElementById('ord-price').value=''; document.getElementById('ord-paid').value='';
+  loadDashboard(); loadOrdersSelect();
+}
+async function loadOrders() {
+  const filter = document.getElementById('orderFilter').value;
+  let q = db.collection('orders').where('uid','==',CUR.uid).orderBy('date','desc');
+  const snap = await q.get();
+  let docs = snap.docs.map(d=>({id:d.id,...d.data()}));
+  if(filter) docs = docs.filter(d=>d.status===filter);
+  const tb = document.getElementById('ordersTBody');
+  if(!docs.length){ tb.innerHTML='<tr><td colspan="8" style="text-align:center;color:var(--dim);padding:24px">لا توجد طلبات</td></tr>'; return; }
+  tb.innerHTML = docs.map(o=>`
+    <tr>
+      <td><span class="ptag">${o.id.substring(0,8).toUpperCase()}</span></td>
+      <td style="font-weight:600;color:var(--txt)">${o.patientName}</td>
+      <td style="font-size:11px;color:var(--txt2)">${(o.tests||[]).slice(0,2).join(', ')}${(o.tests||[]).length>2?' +'+((o.tests||[]).length-2):''}</td>
+      <td>${o.priority==='urgent'?'<span style="color:var(--red);font-weight:700">⚠️ STAT</span>':o.priority==='asap'?'<span style="color:var(--amber)">ASAP</span>':'عادي'}</td>
+      <td style="color:var(--gold);font-family:monospace;font-weight:700">${o.price||0} ج</td>
+      <td>${statusBadge(o.status,o.priority)}</td>
+      <td style="font-family:monospace;font-size:11px;color:var(--cyan)">${o.date ? new Date(o.date).toLocaleString('ar-EG',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '—'}</td>
+      <td>
+        <div style="display:flex;gap:4px">
+          ${o.status!=='done'?`<button class="btn btn-outline btn-xs" onclick="markOrderDone('${o.id}')">✓ تم</button>`:''}
+          <button class="btn btn-ghost btn-xs" onclick="openOrderResults('${o.id}')">نتائج</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+async function markOrderDone(oid) {
+  await db.collection('orders').doc(oid).update({ status:'done' });
+  notif('s','تم تحديث حالة الطلب إلى: جاهز ✓');
+  loadOrders(); loadDashboard();
+}
+function statusBadge(st, prio) {
+  if(prio==='urgent') return '<span class="badge b-urg">عاجل STAT</span>';
+  const m = { pending:'<span class="badge b-pend">انتظار</span>', processing:'<span class="badge b-proc">جارٍ</span>', done:'<span class="badge b-done">جاهز</span>', urgent:'<span class="badge b-urg">عاجل</span>', sent:'<span class="badge b-sent">أُرسل</span>' };
+  return m[st]||`<span class="badge b-pend">${st}</span>`;
+}
+
+// ══════════════════════════════════════════
+//  RESULTS INPUT
+// ══════════════════════════════════════════
+function setNowDT() { const now = new Date(); now.setMinutes(now.getMinutes()-now.getTimezoneOffset()); document.getElementById('res-dt').value = now.toISOString().slice(0,16); }
+async function loadOrdersSelect() {
+  await loadPatients();
+  const snap = await db.collection('orders').where('uid','==',CUR.uid).where('status','!=','done').orderBy('status').orderBy('date','desc').get();
+  const sel = document.getElementById('resOrderSel');
+  sel.innerHTML = '<option value="">— اختر طلب معلق —</option>' + snap.docs.map(d=>{ const r=d.data(); return `<option value="${d.id}">${d.id.substring(0,8).toUpperCase()} — ${r.patientName} — ${(r.tests||[]).join(', ')}</option>`; }).join('');
+}
+async function loadOrderForResult() {
+  const oid = document.getElementById('resOrderSel').value;
+  if(!oid){ document.getElementById('resFieldsContainer').innerHTML=''; return; }
+  const snap = await db.collection('orders').doc(oid).get();
+  const order = snap.data();
+  document.getElementById('res-patName').value = order.patientName||'';
+  document.getElementById('res-doc').value = order.doctor||'';
+  // build fields
+  const allFields = (order.testIds||[]).flatMap(tid=>{ const t=TESTS_CATALOG.find(x=>x.id===tid); return t ? t.fields.map(f=>({...f,testName:t.name})) : []; });
+  if(!allFields.length){ document.getElementById('resFieldsContainer').innerHTML='<div style="color:var(--dim);font-size:12px">لا توجد حقول لهذه التحاليل</div>'; return; }
+  // group by test
+  let html = '';
+  (order.testIds||[]).forEach(tid=>{
+    const t = TESTS_CATALOG.find(x=>x.id===tid); if(!t) return;
+    html += `<div style="margin-bottom:16px"><div style="font-size:11px;font-weight:700;color:var(--gold);letter-spacing:1px;padding:8px 0;border-bottom:1px solid var(--subtle);margin-bottom:10px">${t.name}</div>`;
+    html += `<div class="res-row" style="border-bottom:none;font-size:9px;color:var(--dim);letter-spacing:1px"><div>التحليل</div><div>القيمة *</div><div>النطاق الطبيعي</div><div>الوحدة</div><div>علامة</div></div>`;
+    t.fields.forEach(f=>{
+      html += `<div class="res-row">
+        <div><div class="res-name">${f.label}</div></div>
+        <div><input class="fc" style="padding:6px 10px;font-size:12px;font-family:'Orbitron',monospace" id="rf-${f.key}" type="text" placeholder="أدخل القيمة" oninput="checkFlag('${f.key}','${escAttr(f.ref)}')"></div>
+        <div style="font-size:10px;color:var(--dim)">${f.ref}</div>
+        <div style="font-size:10px;color:var(--txt2)">${f.unit}</div>
+        <div id="flag-${f.key}" style="font-size:12px;font-weight:700">—</div>
+      </div>`;
+    });
+    html += '</div>';
+  });
+  document.getElementById('resFieldsContainer').innerHTML = html;
+}
+function escAttr(s){ return (s||'').replace(/"/g,'&quot;'); }
+function checkFlag(key, ref) {
+  const val = parseFloat(document.getElementById('rf-'+key).value);
+  const flagEl = document.getElementById('flag-'+key);
+  if(isNaN(val)){ flagEl.textContent='—'; flagEl.style.color=''; return; }
+  const m = ref.match(/^([\d.]+)\s*[–\-]\s*([\d.]+)/);
+  if(m) {
+    const lo=parseFloat(m[1]), hi=parseFloat(m[2]);
+    if(val<lo){ flagEl.textContent='L↓'; flagEl.style.color='var(--cyan)'; }
+    else if(val>hi){ flagEl.textContent='H↑'; flagEl.style.color='var(--red)'; }
+    else { flagEl.textContent='●'; flagEl.style.color='var(--green)'; }
+  } else { flagEl.textContent='—'; }
+}
+async function saveResults() {
+  const oid = document.getElementById('resOrderSel').value;
+  if(!oid){ notif('e','يرجى اختيار طلب'); return; }
+  const snap = await db.collection('orders').doc(oid).get();
+  const order = snap.data();
+  const allFields = (order.testIds||[]).flatMap(tid=>{ const t=TESTS_CATALOG.find(x=>x.id===tid); return t?t.fields:[]; });
+  const results = {};
+  allFields.forEach(f=>{ const v=document.getElementById('rf-'+f.key)?.value; if(v!==undefined) results[f.key]={value:v,ref:f.ref,unit:f.unit,label:f.label}; });
+  const resultDoc = {
+    uid: CUR.uid, orderId: oid, patientId: order.patientId,
+    patientName: order.patientName, testIds: order.testIds||[], tests: order.tests||[],
+    results, notes: document.getElementById('res-notes').value,
+    doctor: document.getElementById('res-doc').value,
+    datetime: document.getElementById('res-dt').value,
+    createdAt: new Date().toISOString(),
+  };
+  await db.collection('results').add(resultDoc);
+  await db.collection('orders').doc(oid).update({ status:'done' });
+  notif('s','تم حفظ النتائج بنجاح ✓');
+  setTimeout(()=>notif('i','جاهز للطباعة — اذهب لصفحة التقارير'),1000);
+  document.getElementById('resFieldsContainer').innerHTML='';
+  document.getElementById('res-patName').value='';
+  loadOrdersSelect(); loadDashboard();
+}
+
+// ══════════════════════════════════════════
+//  REPORTS & PRINT
+// ══════════════════════════════════════════
+async function loadReportPatients() {
+  const snap = await db.collection('patients').where('uid','==',CUR.uid).orderBy('date','desc').get();
+  const sel = document.getElementById('repPatSel');
+  sel.innerHTML = '<option value="">— اختر مريض —</option>' + snap.docs.map(d=>{ const r=d.data(); return `<option value="${d.id}">${r.fname} ${r.lname} — ${r.phone}</option>`; }).join('');
+}
+async function loadPatientReports() {
+  const pid = document.getElementById('repPatSel').value;
+  if(!pid) return;
+  const [pSnap, resSnap] = await Promise.all([
+    db.collection('patients').doc(pid).get(),
+    db.collection('results').where('uid','==',CUR.uid).where('patientId','==',pid).orderBy('createdAt','desc').get()
+  ]);
+  const p = pSnap.data();
+  const cont = document.getElementById('reportsListContainer');
+  if(!resSnap.size){ cont.innerHTML='<div class="empty"><div class="empty-ico">📄</div><div>لا توجد نتائج لهذا المريض</div></div>'; return; }
+  cont.innerHTML = resSnap.docs.map(d=>{ const r=d.data(); return `
+    <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--subtle)">
+      <div style="flex:1">
+        <div style="font-size:13px;font-weight:700;color:var(--txt)">${(r.tests||[]).join(' + ')}</div>
+        <div style="font-size:11px;color:var(--dim);margin-top:2px">${r.datetime ? new Date(r.datetime).toLocaleString('ar-EG',{weekday:'short',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '—'} | ${r.doctor||'—'}</div>
+      </div>
+      <button class="btn btn-gold btn-sm" onclick="printReport('${d.id}','${pid}')">🖨️ طباعة</button>
+      <button class="btn btn-ghost btn-sm" onclick="previewInPage('${d.id}','${pid}')">👁️ معاينة</button>
+    </div>
+  `; }).join('');
+}
+async function printReport(rid, pid) {
+  await buildPrintContent(rid, pid);
+  document.getElementById('printArea').style.display='block';
+  window.print();
+  document.getElementById('printArea').style.display='none';
+}
+async function previewInPage(rid, pid) {
+  await buildPrintContent(rid, pid);
+  const pa = document.getElementById('printArea');
+  pa.style.display = pa.style.display==='none'?'block':'none';
+}
+async function buildPrintContent(rid, pid) {
+  const [resSnap, patSnap] = await Promise.all([
+    db.collection('results').doc(rid).get(),
+    db.collection('patients').doc(pid).get()
+  ]);
+  const res = resSnap.data(); const pat = patSnap.data();
+  const age = pat.dob ? Math.floor((Date.now()-new Date(pat.dob))/(365.25*24*3600*1000)) : '—';
+  const s = labSettings;
+  let rows = '';
+  Object.values(res.results||{}).forEach(r=>{
+    const v = parseFloat(r.value);
+    const m = r.ref?.match(/^([\d.]+)\s*[–\-]\s*([\d.]+)/);
+    let flag = '', flagColor = '#333';
+    if(!isNaN(v) && m){ if(v<parseFloat(m[1])){ flag='L↓'; flagColor='#0066cc'; } else if(v>parseFloat(m[2])){ flag='H↑'; flagColor='#cc0022'; } else { flag='●'; flagColor='#008844'; } }
+    rows += `<tr>
+      <td style="padding:7px 10px;border-bottom:1px solid #eee;font-size:12px">${r.label||'—'}</td>
+      <td style="padding:7px 10px;border-bottom:1px solid #eee;font-size:13px;font-weight:700;color:${flagColor};font-family:monospace">${r.value||'—'}</td>
+      <td style="padding:7px 10px;border-bottom:1px solid #eee;font-size:11px;color:#666">${r.ref||'—'}</td>
+      <td style="padding:7px 10px;border-bottom:1px solid #eee;font-size:11px;color:#888">${r.unit||'—'}</td>
+      <td style="padding:7px 10px;border-bottom:1px solid #eee;font-size:12px;font-weight:700;color:${flagColor}">${flag}</td>
+    </tr>`;
+  });
+  document.getElementById('printContent').innerHTML = `
+    <div style="font-family:Arial,sans-serif;direction:rtl;max-width:800px;margin:0 auto;padding:24px;color:#000">
+      <div style="text-align:center;border-bottom:3px solid #c9a84c;padding-bottom:16px;margin-bottom:20px">
+        <div style="font-size:9px;color:#888;margin-bottom:4px">${s.header||''}</div>
+        <div style="font-size:26px;font-weight:900;color:#c9a84c;letter-spacing:4px">${s.labName||'NEXUS LAB'}</div>
+        <div style="font-size:11px;color:#666;margin-top:4px">${s.address||''} ${s.tel?'| ت: '+s.tel:''}</div>
+        <div style="font-size:11px;color:#888">${s.supervisor?'إشراف: '+s.supervisor:''} ${s.license?'| ترخيص: '+s.license:''}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f9f8f5;padding:14px;border-radius:8px;margin-bottom:20px;font-size:12px">
+        <div><b>اسم المريض:</b> ${pat.fname||''} ${pat.lname||''}</div>
+        <div><b>رقم المريض:</b> ${pid.substring(0,8).toUpperCase()}</div>
+        <div><b>العمر / النوع:</b> ${age} سنة — ${pat.sex||'—'}</div>
+        <div><b>فصيلة الدم:</b> ${pat.blood||'—'}</div>
+        <div><b>الطبيب الطالب:</b> ${res.doctor||'—'}</div>
+        <div><b>تاريخ التحليل:</b> ${res.datetime ? new Date(res.datetime).toLocaleString('ar-EG') : '—'}</div>
+        <div><b>الهاتف:</b> ${pat.phone||'—'}</div>
+        <div><b>رقم الطلب:</b> ${res.orderId?.substring(0,8).toUpperCase()||'—'}</div>
+      </div>
+      <div style="font-size:14px;font-weight:700;color:#c9a84c;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #ddd">${(res.tests||[]).join(' — ')}</div>
+      <table style="width:100%;border-collapse:collapse">
+        <thead><tr style="background:#f0ece0">
+          <th style="padding:8px 10px;text-align:right;font-size:11px;color:#666;border-bottom:2px solid #ddd">التحليل</th>
+          <th style="padding:8px 10px;text-align:center;font-size:11px;color:#666;border-bottom:2px solid #ddd">النتيجة</th>
+          <th style="padding:8px 10px;text-align:center;font-size:11px;color:#666;border-bottom:2px solid #ddd">النطاق الطبيعي</th>
+          <th style="padding:8px 10px;text-align:center;font-size:11px;color:#666;border-bottom:2px solid #ddd">الوحدة</th>
+          <th style="padding:8px 10px;text-align:center;font-size:11px;color:#666;border-bottom:2px solid #ddd">علامة</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      ${res.notes?`<div style="margin-top:16px;padding:10px 14px;background:#fff8ee;border:1px solid #f0d080;border-radius:6px;font-size:12px"><b>ملاحظات الطبيب:</b> ${res.notes}</div>`:''}
+      <div style="margin-top:24px;display:flex;justify-content:space-between;font-size:11px;color:#888;border-top:1px solid #ddd;padding-top:12px">
+        <div>تاريخ الطباعة: ${new Date().toLocaleString('ar-EG')}</div>
+        <div>النتائج للمعلومات الطبية فقط — يرجى مراجعة الطبيب</div>
+        <div>${s.labName||'NEXUS LAB'}</div>
+      </div>
+    </div>
+  `;
+}
+
+// ══════════════════════════════════════════
+//  BILLING
+// ══════════════════════════════════════════
+async function loadBilling() {
+  const today = new Date().toISOString().split('T')[0];
+  const snap = await db.collection('orders').where('uid','==',CUR.uid).orderBy('date','desc').get();
+  const orders = snap.docs.map(d=>({id:d.id,...d.data()}));
+  const todayO = orders.filter(o=>o.date?.startsWith(today));
+  const totalRev = todayO.reduce((s,o)=>s+(o.paid||0),0);
+  const paidC = todayO.filter(o=>(o.remaining||0)<=0).length;
+  const unpaidC = todayO.filter(o=>(o.remaining||0)>0).length;
+  document.getElementById('bill-today').textContent = totalRev.toLocaleString();
+  document.getElementById('bill-paid').textContent = paidC;
+  document.getElementById('bill-unpaid').textContent = unpaidC;
+  document.getElementById('bill-count').textContent = todayO.length;
+  const tb = document.getElementById('billBody');
+  if(!orders.length){ tb.innerHTML='<tr><td colspan="9" style="text-align:center;color:var(--dim);padding:24px">لا توجد فواتير</td></tr>'; return; }
+  tb.innerHTML = orders.slice(0,20).map(o=>{
+    const rem = (o.price||0)-(o.paid||0);
+    const st = rem<=0 ? '<span class="badge b-done">مدفوع</span>' : o.paid>0 ? '<span class="badge b-pend">جزئي</span>' : '<span class="badge b-urg">غير مدفوع</span>';
+    return `<tr>
+      <td><span class="ptag">${o.id.substring(0,8).toUpperCase()}</span></td>
+      <td style="font-weight:600;color:var(--txt)">${o.patientName||'—'}</td>
+      <td style="font-size:11px;color:var(--txt2)">${(o.tests||[]).slice(0,2).join(', ')}</td>
+      <td style="color:var(--gold);font-family:monospace;font-weight:700">${o.price||0} ج</td>
+      <td style="color:var(--green);font-family:monospace">${o.paid||0} ج</td>
+      <td style="color:${rem>0?'var(--red)':'var(--green)'};font-family:monospace">${rem} ج</td>
+      <td style="font-size:11px">${o.insurance||'نقدي'}</td>
+      <td>${st}</td>
+      <td>${rem>0?`<button class="btn btn-gold btn-xs" onclick="payOrder('${o.id}',${rem})">تسديد</button>`:'<button class="btn btn-ghost btn-xs" disabled>✓</button>'}</td>
+    </tr>`;
+  }).join('');
+}
+async function payOrder(oid, rem) {
+  const amt = prompt(`أدخل المبلغ المدفوع (المتبقي: ${rem} ج):`);
+  if(!amt) return;
+  const snap = await db.collection('orders').doc(oid).get();
+  const o = snap.data();
+  const newPaid = (o.paid||0) + parseFloat(amt);
+  await db.collection('orders').doc(oid).update({ paid: newPaid, remaining: (o.price||0)-newPaid });
+  notif('s','تم تسجيل الدفع بنجاح ✓');
+  loadBilling();
+}
+
+// ══════════════════════════════════════════
+//  INVENTORY
+// ══════════════════════════════════════════
+async function loadInventory() {
+  const snap = await db.collection('inventory').where('uid','==',CUR.uid).get();
+  const tb = document.getElementById('invBody');
+  if(!snap.size){ tb.innerHTML='<tr><td colspan="8" style="text-align:center;color:var(--dim);padding:24px">لا يوجد مخزون مسجل — أضف أصنافاً</td></tr>'; return; }
+  tb.innerHTML = snap.docs.map(d=>{ const r=d.data();
+    const exp = r.expiry ? new Date(r.expiry) : null;
+    const daysLeft = exp ? Math.floor((exp-Date.now())/(24*3600*1000)) : 999;
+    const st = r.qty<=0 ? '<span class="badge b-urg">نفد</span>' : r.qty<=r.minQty ? '<span class="badge b-urg">ناقص</span>' : daysLeft<30 ? '<span class="badge b-pend">قارب الانتهاء</span>' : '<span class="badge b-done">كافٍ</span>';
+    return `<tr>
+      <td style="font-weight:600;color:var(--txt)">${r.name}</td>
+      <td style="font-size:11px;color:var(--txt2)">${r.device||'—'}</td>
+      <td style="font-family:monospace;font-weight:700;color:${r.qty<=r.minQty?'var(--red)':'var(--green)'}">${r.qty}</td>
+      <td style="font-family:monospace;color:var(--dim)">${r.minQty||'—'}</td>
+      <td style="font-family:monospace;font-size:11px;color:${daysLeft<30?'var(--amber)':'var(--txt2)'}">${r.expiry||'—'} ${daysLeft<30&&daysLeft>0?`(${daysLeft} يوم)`:''}</td>
+      <td style="font-size:11px">${r.supplier||'—'}</td>
+      <td>${st}</td>
+      <td><button class="btn btn-danger btn-xs" onclick="deleteInvItem('${d.id}')">حذف</button></td>
+    </tr>`;
+  }).join('');
+}
+async function saveInventoryItem() {
+  const name = document.getElementById('inv-name').value.trim();
+  if(!name){ notif('e','يرجى إدخال اسم الصنف'); return; }
+  await db.collection('inventory').add({
+    uid: CUR.uid, name,
+    catalog: document.getElementById('inv-cat').value,
+    device: document.getElementById('inv-device').value,
+    qty: parseInt(document.getElementById('inv-qty').value)||0,
+    minQty: parseInt(document.getElementById('inv-min').value)||5,
+    expiry: document.getElementById('inv-exp').value,
+    supplier: document.getElementById('inv-sup').value,
+    createdAt: new Date().toISOString()
+  });
+  closeModal('addItemModal');
+  ['inv-name','inv-cat','inv-device','inv-qty','inv-min','inv-exp','inv-sup'].forEach(id=>document.getElementById(id).value='');
+  notif('s','تم إضافة الصنف بنجاح ✓');
+  loadInventory();
+}
+async function deleteInvItem(id) { if(!confirm('حذف هذا الصنف؟')) return; await db.collection('inventory').doc(id).delete(); notif('i','تم الحذف'); loadInventory(); }
+
+// DEPT TABLE
+async function loadDeptTable(elId, dept) {
+  const snap = await db.collection('orders').where('uid','==',CUR.uid).orderBy('date','desc').get();
+  const orders = snap.docs.map(d=>({id:d.id,...d.data()})).filter(o=>o.testIds?.some(tid=>{ const t=TESTS_CATALOG.find(x=>x.id===tid); return t?.dept===dept; }));
+  const el = document.getElementById(elId);
+  if(!orders.length){ el.innerHTML='<div class="empty"><div>لا توجد طلبات لهذا القسم</div></div>'; return; }
+  el.innerHTML = `<table class="dt"><thead><tr><th>رقم الطلب</th><th>المريض</th><th>التحاليل</th><th>الأولوية</th><th>الحالة</th><th>التاريخ</th><th>إجراء</th></tr></thead><tbody>`+
+  orders.map(o=>`<tr>
+    <td><span class="ptag">${o.id.substring(0,8).toUpperCase()}</span></td>
+    <td style="font-weight:600;color:var(--txt)">${o.patientName}</td>
+    <td style="font-size:11px">${(o.tests||[]).join(', ')}</td>
+    <td>${o.priority==='urgent'?'<span style="color:var(--red)">⚠️ STAT</span>':'عادي'}</td>
+    <td>${statusBadge(o.status,o.priority)}</td>
+    <td style="font-family:monospace;font-size:11px;color:var(--cyan)">${o.date ? new Date(o.date).toLocaleDateString('ar-EG') : '—'}</td>
+    <td><button class="btn btn-outline btn-xs" onclick="openOrderResults('${o.id}')">نتائج</button></td>
+  </tr>`).join('')+'</tbody></table>';
+}
+function openOrderResults(oid) { nav('results',null); setTimeout(()=>{ document.getElementById('resOrderSel').value=oid; loadOrderForResult(); },300); }
+function openPatientByOrder(oid) { nav('orders',null); }
+
+// ══════════════════════════════════════════
+//  GLOBAL SEARCH
+// ══════════════════════════════════════════
+let srchTimeout;
+function globalSearch(q) {
+  clearTimeout(srchTimeout);
+  if(!q||q.length<2) return;
+  srchTimeout = setTimeout(async ()=>{
+    const snap = await db.collection('patients').where('uid','==',CUR.uid).get();
+    const found = snap.docs.filter(d=>{ const r=d.data(); return (r.fname+' '+r.lname+r.phone+r.nid).toLowerCase().includes(q.toLowerCase()); });
+    if(found.length){ notif('i',`وُجد ${found.length} نتيجة — "${found[0].data().fname} ${found[0].data().lname}"`); }
+  }, 500);
+}
+
+// ══════════════════════════════════════════
+//  MODALS
+// ══════════════════════════════════════════
+function openModal(id) { document.getElementById(id).classList.add('open'); if(id==='newOrderModal'){ loadPatients(); updateOrderTotal(); } }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.mo').forEach(m=>m.addEventListener('click',e=>{ if(e.target===m) m.classList.remove('open'); }));
+
+// ══════════════════════════════════════════
+//  NOTIFICATIONS
+// ══════════════════════════════════════════
+function notif(type, msg) {
+  const icons = {s:'✅',e:'❌',i:'ℹ️',w:'⚠️'};
+  const el = document.createElement('div');
+  el.className = `notif ${type}`;
+  el.innerHTML = `<span style="font-size:16px">${icons[type]||'●'}</span><span>${msg}</span>`;
+  document.getElementById('ncon').appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transform='translateX(-16px)'; el.style.transition='.3s'; setTimeout(()=>el.remove(),300); }, 3500);
+}
+</script>
+</body>
+</html>
